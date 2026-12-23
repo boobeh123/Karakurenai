@@ -9,12 +9,15 @@ Base
   --colorInkSoft: rgba(43, 29, 22, 0.55);
   --colorCrimson: #b3122e;
   --colorCrimsonDeep: #8e0e24;
+  --colorCardBack: #3f7a4c;
+  --colorNightVeil: rgba(18, 22, 54, 0.8);
 
   --fontBody: 'Shippori Mincho', 'Yu Mincho', serif;
   --fontBrush: 'Yuji Syuku', 'Yu Mincho', serif;
 
   --fontSizeSm: 0.8rem;
   --fontSizeMd: 0.95rem;
+  --fontSizeSyllable: 1.1rem;
   --fontSizePoem: clamp(1.3rem, 2.6vw, 2rem);
   --lineHeightPoem: 1.5;
 
@@ -25,6 +28,11 @@ Base
 
   --radiusPill: 999px;
   --radiusCard: 0.75rem;
+  --radiusKaruta: 0.2rem;
+
+  /* A cream ring inside a crimson one: one of the two stands out against any scene */
+  --focusOutline: 3px solid var(--colorCrimson);
+  --focusRing: 0 0 0 3px var(--colorCream);
 }
 
 html,
@@ -74,8 +82,9 @@ Components
 }
 
 .controlButton:focus-visible {
-  outline: 3px solid var(--colorCrimson);
+  outline: var(--focusOutline);
   outline-offset: 3px;
+  box-shadow: var(--focusRing);
 }
 
 .controlButton:disabled {
@@ -101,6 +110,55 @@ Components
   border-radius: var(--radiusPill);
 }
 
+/* Each poem's button is a small grab card showing the sound that decides it */
+.poemButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 3rem;
+  height: 4.2rem;
+  padding: var(--spaceXs) 0;
+  font-family: var(--fontBody);
+  font-size: var(--fontSizeSm);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--colorInk);
+  background-color: var(--colorCream);
+  border: 3px solid var(--colorCardBack);
+  border-radius: var(--radiusKaruta);
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.poemButton:hover {
+  transform: translateY(-0.25rem);
+}
+
+.poemButton:focus-visible {
+  outline: var(--focusOutline);
+  outline-offset: 3px;
+  box-shadow: var(--focusRing);
+}
+
+/* The poem now playing stands higher than the rest, so it isn't shown by colour alone */
+.poemButton[aria-current='true'] {
+  border-color: var(--colorCrimson);
+  transform: translateY(-0.6rem);
+}
+
+/* Sized by hand, because Safari on iOS can't measure vertical text inside a flex container */
+.poemButtonSyllable {
+  width: var(--fontSizeSyllable);
+  height: calc(var(--fontSizeSyllable) * 2);
+  font-family: var(--fontBrush);
+  font-size: var(--fontSizeSyllable);
+  font-weight: 400;
+  text-align: center;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
 /**************************************************************
 Scene
 ***************************************************************/
@@ -121,6 +179,23 @@ Scene
   top: var(--spaceMd);
   display: flex;
   gap: var(--spaceSm);
+}
+
+/* Only appears when the start is slow, so a normal one doesn't flash it */
+.sceneLoading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  font-size: var(--fontSizeMd);
+  transform: translate(-50%, -50%);
+  animation: sceneLoadingIn 0.4s ease 0.8s both;
+}
+
+@keyframes sceneLoadingIn {
+  from {
+    opacity: 0;
+  }
 }
 
 .sceneError {
@@ -186,6 +261,11 @@ Overlays
   opacity: 1;
 }
 
+.poemCardNight {
+  color: var(--colorCream);
+  background-color: var(--colorNightVeil);
+}
+
 /* The poem's five vertical lines get an explicit width. Safari on iOS can't measure vertical
    text inside a flex row: it treats the block as zero wide, and the caption lands on top. */
 .poemText {
@@ -200,6 +280,34 @@ Overlays
   font-size: var(--fontSizePoem);
   line-height: var(--lineHeightPoem);
   writing-mode: vertical-rl;
+}
+
+/* No. 77 in its two halves, right to left. They start apart and drift together as the panel
+   fades in, like the stream in the poem. */
+.poemTextHalves {
+  display: flex;
+  flex-direction: row-reverse;
+}
+
+.poemUpper,
+.poemLower {
+  flex: none;
+  transition: transform 2.4s ease-out;
+}
+
+.poemUpper {
+  width: calc(var(--fontSizePoem) * var(--lineHeightPoem) * 3);
+  transform: translateX(0.8rem);
+}
+
+.poemLower {
+  width: calc(var(--fontSizePoem) * var(--lineHeightPoem) * 2);
+  transform: translateX(-0.8rem);
+}
+
+.isVisible .poemUpper,
+.isVisible .poemLower {
+  transform: none;
 }
 
 .poemCaption {
@@ -222,12 +330,28 @@ Overlays
 /**************************************************************
 Footer
 ***************************************************************/
-/* Bottom-left on every screen size; the scene controls sit at the top right */
+/* The credit at the bottom left and the poems at the bottom right; the scene controls sit at
+   the top right */
 .siteFooter {
   position: fixed;
-  left: var(--spaceMd);
+  right: var(--spaceMd);
   bottom: var(--spaceMd);
-  max-width: calc(100% - var(--spaceMd) * 2);
+  left: var(--spaceMd);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--spaceMd);
+}
+
+.poemPicker {
+  display: flex;
+  flex: none;
+  gap: var(--spaceSm);
+}
+
+.poemPicker[hidden] {
+  display: none;
 }
 
 .siteCredit {
@@ -249,20 +373,57 @@ Media queries
   }
 }
 
-/* Phones: the poem sits under the scene controls instead of centred on the left, with
-   smaller columns and caption so the panel fits inside the screen's side margins */
-@media (max-width: 40em) {
+/* Tablets: a narrower caption, so the panel stops short of the cards beside it */
+@media (max-width: 64em) {
+  .poemCaption {
+    max-width: 13rem;
+  }
+}
+
+/* Small screens, either way up: a smaller panel, for the same reason */
+@media (max-width: 40em), (max-height: 30em) {
   .poemCard {
     --fontSizePoem: 1.15rem;
-    top: 4.5rem;
     left: var(--spaceMd);
     gap: var(--spaceMd);
     padding: var(--spaceMd);
-    transform: none;
   }
 
   .poemCaption {
+    max-width: 12rem;
+  }
+}
+
+/* Short screens (phones on their side, zoomed-in pages): the panel is centred in the space above
+   the credit */
+@media (max-height: 30em) {
+  .poemCard {
+    top: calc(50% - 2rem);
+  }
+}
+
+/* Upright screens: the poem sits under the scene controls, above the cards instead of beside
+   them. The camera framing in director.js follows the same rule. */
+@media (max-aspect-ratio: 1/1) {
+  .poemCard {
+    top: 4.5rem;
+    transform: none;
+  }
+}
+
+/* Narrow screens: the panel has to fit inside the side margins */
+@media (max-width: 40em) {
+  .poemCaption {
     max-width: 10rem;
+  }
+}
+
+/* Phones held upright: the poem buttons stack above the credit */
+@media (max-width: 40em) and (max-aspect-ratio: 1/1) {
+  .siteFooter {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spaceSm);
   }
 }
 

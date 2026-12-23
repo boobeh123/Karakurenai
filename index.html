@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Karakurenai</title>
+    <meta name="description" content="Anime-style animated scenes for the Hyakunin Isshu, the hundred poems of competitive karuta and Chihayafuru. Every drawing and sound is made in code.">
+    <link rel="icon" type="image/svg+xml" href="public/art/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&family=Yuji+Syuku&display=swap">
@@ -14,9 +16,9 @@
 <body>
     <main class="sceneStage">
         <h1 class="visuallyHidden">Karakurenai: a karuta study</h1>
-        <canvas class="sceneCanvas" role="img" aria-label="Anime-style animated scene: a competitive karuta match on tatami mats in warm afternoon light. The reader, kneeling beside the board in an orange jacket, draws breath. A player's eyes open. The first syllable, chi, sounds, and the player's hand sweeps the card karakurenai ni into the air. It falls onto the Tatsuta River in autumn, where maple leaves drift and the water around the card turns crimson."></canvas>
-        <p class="syllableCue" lang="ja" aria-hidden="true">ち</p>
-        <figure class="poemCard">
+        <canvas class="sceneCanvas" role="img" aria-label="Anime-style animated scene of a competitive karuta match"></canvas>
+        <p class="syllableCue" lang="ja" aria-hidden="true"></p>
+        <figure class="poemCard" data-poem="17">
             <blockquote class="poemText" lang="ja">
                 <p>ちはやぶる<br>神代も聞かず<br>竜田川<br>からくれなゐに<br>水くくるとは</p>
             </blockquote>
@@ -26,6 +28,18 @@
                 <p class="poemAuthor">Ariwara no Narihira, Hyakunin Isshu No. 17</p>
             </figcaption>
         </figure>
+        <figure class="poemCard poemCardNight" data-poem="77">
+            <blockquote class="poemText poemTextHalves" lang="ja">
+                <p class="poemUpper">瀬をはやみ<br>岩にせかるる<br>滝川の</p>
+                <p class="poemLower">われても末に<br>あはむとぞ思ふ</p>
+            </blockquote>
+            <figcaption class="poemCaption">
+                <p class="poemRomaji" lang="ja-Latn">Se o hayami / iwa ni sekaruru / takigawa no / warete mo sue ni / awan to zo omou</p>
+                <p class="poemTranslation">Swift water breaks on a boulder and is split in two, but the halves meet again downstream. So will we, in the end: of that I am sure.</p>
+                <p class="poemAuthor">Retired Emperor Sutoku, Hyakunin Isshu No. 77</p>
+            </figcaption>
+        </figure>
+        <p class="sceneLoading" role="status">Laying out the cards…</p>
         <p class="sceneError" role="alert" hidden></p>
         <div class="sceneControls">
             <button class="controlButton soundToggle" type="button" aria-pressed="false">
@@ -37,7 +51,21 @@
         </div>
     </main>
     <footer class="siteFooter">
-        <p class="siteCredit">Inspired by Madhouse's <cite>Chihayafuru</cite> · Poem: Ariwara no Narihira, Hyakunin Isshu No. 17</p>
+        <nav class="poemPicker" aria-label="Poems">
+            <button class="poemButton" type="button" data-poem="17" aria-current="true">
+                <span class="poemButtonSyllable" lang="ja" aria-hidden="true">ちは</span>
+                <span><span class="visuallyHidden">Play poem number </span>17</span>
+            </button>
+            <button class="poemButton" type="button" data-poem="77" aria-current="false">
+                <span class="poemButtonSyllable" lang="ja" aria-hidden="true">せ</span>
+                <span><span class="visuallyHidden">Play poem number </span>77</span>
+            </button>
+        </nav>
+        <p class="siteCredit">
+            Inspired by Madhouse's <cite>Chihayafuru</cite>
+            <span class="creditPoem" data-poem="17">· Poem No. 17: Ariwara no Narihira · Scene: Claude Opus 5.5</span>
+            <span class="creditPoem" data-poem="77" hidden>· Poem No. 77: Retired Emperor Sutoku · Scene: Claude Opus 5.6</span>
+        </p>
     </footer>
 </body>
 </html>

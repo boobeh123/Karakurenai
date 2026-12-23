@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
+import playerEarSvg from '../art/playerEar.svg?raw';
 import playerEyesSvg from '../art/playerEyes.svg?raw';
 import readerBreathSvg from '../art/readerBreath.svg?raw';
 import { createReadingCardTexture } from './materials.js';
-import { HERO_READING_LINES } from './poems.js';
+import { READING_LINES } from './poems.js';
 
 // Character art is drawn in SVG and turned into flat meshes, one per fill and per stroke,
 // layered in document order: anime cels composited over the 3D room.
@@ -24,7 +25,11 @@ const FOCUS = {
   readerBreath: { left: 420, right: 1250 },
   // Both eyes: the strip letterboxes on black instead of cropping
   playerEyes: { left: 0, right: 1600 },
+  // The ear, and the rings of sound closing in on it
+  playerEar: { left: 560, right: 1360 },
 };
+// The sound reaching the ear, one drawing at a time
+const EAR_WAVES = [1, 2, 3, 4];
 const READING_CARD = { x: 1080, y: 520, width: 250, height: 430, tilt: THREE.MathUtils.degToRad(5) };
 
 const svgLoader = new SVGLoader();
@@ -133,16 +138,18 @@ function createInsert(svgMarkup, background) {
   return { scene, camera, art };
 }
 
-// Full-screen 2D cuts: the reader drawing breath, and the player's eyes opening
-export async function createInsertShots({ maxAnisotropy }) {
+// Full-screen 2D cuts: the reader drawing breath, the player's eyes opening, and the player's
+// ear as the sound arrives
+export function createInsertShots({ maxAnisotropy }) {
   const inserts = {
     readerBreath: createInsert(readerBreathSvg, '#efe3c8'),
     playerEyes: createInsert(playerEyesSvg, '#120c0e'),
+    playerEar: createInsert(playerEarSvg, '#2b1f2a'),
   };
 
   // The reading card is a textured plane layered between the drawing's back and front
-  const cardTexture = await createReadingCardTexture({
-    lines: HERO_READING_LINES,
+  const cardTexture = createReadingCardTexture({
+    lines: READING_LINES[17],
     width: 500,
     height: 860,
     maxAnisotropy,
@@ -155,11 +162,12 @@ export async function createInsertShots({ maxAnisotropy }) {
   card.rotation.z = READING_CARD.tilt;
   inserts.readerBreath.scene.add(card);
 
-  // Wide screens show the sheet's full height. Narrower screens crop the sides, keeping the
-  // focus band in view; once only the focus band is left, the view grows taller instead
-  // (the art bleeds, or the background colour fills). Then the shot's zoom and pan apply.
+  // A 16:9 screen shows the whole sheet. Wider ones crop the top and bottom, because the art
+  // stops at the sheet's sides. Narrower ones crop the sides, keeping the focus band in view;
+  // once only the focus band is left, the view grows taller instead (the art bleeds, or the
+  // background colour fills). Then the shot's zoom and pan apply.
   function frameSheet(camera, { zoom, panX, panY }, aspect, focus) {
-    const fullHeightWidth = SHEET.height * aspect;
+    const fullHeightWidth = Math.min(SHEET.width, SHEET.height * aspect);
     const visibleWidth = Math.max(fullHeightWidth, Math.min(SHEET.width, focus.right - focus.left));
     const halfWidth = visibleWidth / 2 / zoom;
     const halfHeight = halfWidth / aspect;
@@ -181,6 +189,7 @@ export async function createInsertShots({ maxAnisotropy }) {
       inserts.playerEyes.art.setLayerVisible(state, fx.eyes === state);
     });
     inserts.playerEyes.art.setLayerVisible('glint', fx.eyes === 'open' && fx.glint);
+    EAR_WAVES.forEach((wave) => inserts.playerEar.art.setLayerVisible(`wave${wave}`, fx.earWave === wave));
   }
 
   // The view postPass renders for an insert frame. Flat art carries its own ink lines, so
@@ -192,5 +201,5 @@ export async function createInsertShots({ maxAnisotropy }) {
     return { scene: insert.scene, camera: insert.camera, ink: false };
   }
 
-  return { getView };
+  return { getView, getScene: (name) => inserts[name].scene };
 }

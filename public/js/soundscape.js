@@ -20,11 +20,17 @@ const PLUCK_SECONDS = 2.8;
 const PLUCK_RING_SECONDS = 2.4; // time for a pluck to fall by 60 dB
 const REVERB_SECONDS = 2.8;
 
-const LEVELS = { master: 1, reverb: 0.35, drone: 0.045, air: 0.02, cicada: 0.014, water: 0.05 };
-const CUE_LEVELS = { breath: 0.05, bell: 0.08, slap: 0.5, whoosh: 0.12, splash: 0.14 };
-// The river bed swells in with the water shots and settles out as the loop fades
-const WATER_IN_SECONDS = 1.5;
-const WATER_OUT_SECONDS = 1;
+const LEVELS = { master: 1, reverb: 0.35, drone: 0.045, air: 0.02, cicada: 0.014 };
+const CUE_LEVELS = { breath: 0.05, bell: 0.08, slap: 0.5, whoosh: 0.12, splash: 0.14, crash: 0.34, voice: 0.3 };
+// Running water under the water shots. The river swells in slowly; the rapids arrive at once with
+// the cut to the waterfall, then give way slowly to the pool.
+const WATER_BEDS = {
+  river: { level: 0.05, inSeconds: 1.5, outSeconds: 1 },
+  rapids: { level: 0.085, inSeconds: 0.3, outSeconds: 2.5 },
+};
+// How far left and right the rapids' two voices sit while the stream is whole and divided
+const RAPIDS_PAN = { whole: 0.2, divided: 0.95 };
+const SPREAD_GLIDE_SECONDS = 0.08;
 const FADE_IN_SECONDS = 2;
 const FADE_OUT_SECONDS = 0.35;
 // The music falls silent before the first syllable. When it returns, a phrase re-enters on cue
@@ -36,6 +42,15 @@ const REENTRY_MIDI = 74; // D5: the re-entry sweep climbs Eb4, G4, A4, Bb4 into 
 // Partials of a small struck bowl bell (rin), as multiples of its fundamental
 const BELL_PARTIALS = [1, 2.76, 5.4, 8.93];
 const BELL_FREQUENCY = 660;
+// The chime as No. 77's two cards touch: D5, the note its two voices meet on
+const CHIME_FREQUENCY = 587.33;
+// No. 77's two koto lines, played together note against note. They leave one note as the stream
+// divides, and find it again as the cards touch, through the scale's tensest interval (A4 to E♭5).
+const TWO_VOICES = {
+  part: { left: [74, 70, 67, 62], right: [74, 75, 79, 81], stepSeconds: 1.1 },
+  approach: { left: [62, 67, 69, 74], right: [81, 79, 75, 74], stepSeconds: 0.6 },
+};
+const TWO_VOICES_PAN = 0.8;
 const SCHEDULE_AHEAD_SECONDS = 0.6;
 const SCHEDULER_INTERVAL_MS = 150;
 
@@ -161,8 +176,11 @@ export function createSoundscape() {
   // Music runs through its own dry and reverb buses so it can fall silent under the scene
   let musicBus = null;
   let isMusicDucked = false;
-  let waterLevel = null;
-  let isWaterOn = false;
+  // The water beds' volume controls, by name, and the rapids' two panners
+  let waterLevels = null;
+  let rapidsPanners = null;
+  let waterName = null;
+  let waterSpread = 0;
 
   // Every voice goes to a bus dry, plus a share to that bus's reverb
   function connectToMix(node, reverbSend, bus = { dry: master, wet: reverb }) {
@@ -183,7 +201,7 @@ export function createSoundscape() {
     rampTo(master.gain, level, seconds);
   }
 
-  // Filtered noise with a gain envelope: the raw material of breath, whoosh and slap
+  // Filtered noise with a gain envelope: the raw material of breath, whoosh, slap and spray
   function createNoiseVoice(time, duration) {
     const source = context.createBufferSource();
     source.buffer = noiseBuffer;
@@ -194,6 +212,21 @@ export function createSoundscape() {
     envelope.gain.setValueAtTime(0, time);
     source.connect(filter).connect(envelope);
     return { filter, envelope };
+  }
+
+  // A tone that drops in pitch as it dies away: the thump under a slap, the plop of a splash
+  function createThump(time, { from, to, dropSeconds, fadeSeconds, level }) {
+    const tone = context.createOscillator();
+    tone.frequency.setValueAtTime(from, time);
+    tone.frequency.exponentialRampToValueAtTime(to, time + dropSeconds);
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0, time);
+    envelope.gain.linearRampToValueAtTime(level, time + 0.004);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, time + fadeSeconds);
+    tone.connect(envelope);
+    tone.start(time);
+    tone.stop(time + fadeSeconds + 0.02);
+    return envelope;
   }
 
   // D2 and D3 with a quiet A3: a hollow fifth under the melody that slowly swells
@@ -244,40 +277,77 @@ export function createSoundscape() {
   }
 
   // Running water: noise through a band-pass whose centre wanders slowly, like a stream
-  // babbling over stones. Silent until the scene reaches the river.
-  function startWater() {
+  // babbling over stones
+  function createBabble({ center, wander, rate, sharpness, cutoff, noiseSpeed = 1 }) {
     const source = context.createBufferSource();
     source.buffer = noiseBuffer;
     source.loop = true;
+    source.playbackRate.value = noiseSpeed;
     const band = context.createBiquadFilter();
     band.type = 'bandpass';
-    band.frequency.value = 650;
-    band.Q.value = 0.6;
+    band.frequency.value = center;
+    band.Q.value = sharpness;
     const babble = context.createOscillator();
-    babble.frequency.value = 0.13;
+    babble.frequency.value = rate;
     const babbleDepth = context.createGain();
-    babbleDepth.gain.value = 220;
+    babbleDepth.gain.value = wander;
     babble.connect(babbleDepth).connect(band.frequency);
     const lowpass = context.createBiquadFilter();
     lowpass.type = 'lowpass';
-    lowpass.frequency.value = 1800;
-    waterLevel = context.createGain();
-    waterLevel.gain.value = isWaterOn ? LEVELS.water : 0;
+    lowpass.frequency.value = cutoff;
 
-    source.connect(band).connect(lowpass).connect(waterLevel);
-    connectToMix(waterLevel, 0.3);
+    source.connect(band).connect(lowpass);
     source.start();
     babble.start();
+    return lowpass;
   }
 
-  function playPluck({ midi, velocity, bend }, time) {
+  // Every bed runs all the time, silent until the scene reaches its water
+  function startWater() {
+    waterLevels = new Map(
+      Object.entries(WATER_BEDS).map(([name, { level }]) => {
+        const control = context.createGain();
+        control.gain.value = name === waterName ? level : 0;
+        connectToMix(control, 0.3);
+        return [name, control];
+      })
+    );
+
+    createBabble({ center: 650, wander: 220, rate: 0.13, sharpness: 0.6, cutoff: 1800 }).connect(waterLevels.get('river'));
+
+    // The rapids are broader and brighter. They have two voices, left and right, which part and
+    // close with the stream; different noise speeds keep them from sounding like one.
+    rapidsPanners = [
+      { side: -1, voice: { center: 760, wander: 260, rate: 0.19, sharpness: 0.4, cutoff: 3200, noiseSpeed: 0.87 } },
+      { side: 1, voice: { center: 1080, wander: 320, rate: 0.27, sharpness: 0.4, cutoff: 4200 } },
+    ].map(({ side, voice }) => {
+      const panner = context.createStereoPanner();
+      panner.pan.value = getRapidsPan(side);
+      createBabble(voice).connect(panner).connect(waterLevels.get('rapids'));
+      return { side, panner };
+    });
+    // The waterfall's rumble, below both
+    const rumble = context.createGain();
+    rumble.gain.value = 1.5;
+    createBabble({ center: 90, wander: 20, rate: 0.11, sharpness: 0.5, cutoff: 240, noiseSpeed: 0.6 }).connect(rumble).connect(waterLevels.get('rapids'));
+  }
+
+  function getRapidsPan(side) {
+    return side * (RAPIDS_PAN.whole + (RAPIDS_PAN.divided - RAPIDS_PAN.whole) * waterSpread);
+  }
+
+  // Low strings sit left and high strings right, as if seated at the koto
+  function getStringPan(midi) {
+    return ((midi - 68) / 14) * 0.5;
+  }
+
+  function playPluck({ midi, velocity, bend = false, pan = getStringPan(midi), bus = musicBus }, time) {
     const source = context.createBufferSource();
     source.buffer = pluckBuffers.get(midi);
     const level = context.createGain();
     level.gain.value = velocity;
-    // Low strings sit left and high strings right, as if seated at the koto
     const panner = context.createStereoPanner();
-    panner.pan.value = ((midi - 68) / 14) * 0.5;
+    panner.pan.value = pan;
 
     // Oshide: the player presses the string behind the bridge to lift the pitch a
     // semitone, then lets it fall back
@@ -289,7 +359,7 @@ export function createSoundscape() {
     }
 
     source.connect(level).connect(panner);
-    connectToMix(panner, 1, musicBus);
+    connectToMix(panner, 1, bus);
     source.start(time);
   }
 
@@ -354,11 +424,11 @@ export function createSoundscape() {
   }
 
   // A small bowl bell (rin) marks the first syllable; each partial rings and fades on its own
-  function playBell(time) {
+  function playBell(time, frequency = BELL_FREQUENCY) {
     const bell = context.createGain();
     BELL_PARTIALS.forEach((ratio, index) => {
       const partial = context.createOscillator();
-      partial.frequency.value = BELL_FREQUENCY * ratio;
+      partial.frequency.value = frequency * ratio;
       const envelope = context.createGain();
       const ringSeconds = 4 / (index + 1);
       envelope.gain.setValueAtTime(0, time);
@@ -390,16 +460,7 @@ export function createSoundscape() {
     brush.envelope.gain.exponentialRampToValueAtTime(0.0001, time + 0.22);
     brush.envelope.connect(slap);
 
-    const thump = context.createOscillator();
-    thump.frequency.setValueAtTime(110, time);
-    thump.frequency.exponentialRampToValueAtTime(45, time + 0.12);
-    const thumpEnvelope = context.createGain();
-    thumpEnvelope.gain.setValueAtTime(0, time);
-    thumpEnvelope.gain.linearRampToValueAtTime(CUE_LEVELS.slap, time + 0.004);
-    thumpEnvelope.gain.exponentialRampToValueAtTime(0.0001, time + 0.2);
-    thump.connect(thumpEnvelope).connect(slap);
-    thump.start(time);
-    thump.stop(time + 0.22);
+    createThump(time, { from: 110, to: 45, dropSeconds: 0.12, fadeSeconds: 0.2, level: CUE_LEVELS.slap }).connect(slap);
 
     connectToMix(slap, 0.35);
   }
@@ -434,21 +495,54 @@ export function createSoundscape() {
     spray.envelope.gain.exponentialRampToValueAtTime(0.0001, time + 0.26);
     spray.envelope.connect(splash);
 
-    const plop = context.createOscillator();
-    plop.frequency.setValueAtTime(320, time);
-    plop.frequency.exponentialRampToValueAtTime(110, time + 0.12);
-    const plopEnvelope = context.createGain();
-    plopEnvelope.gain.setValueAtTime(0, time);
-    plopEnvelope.gain.linearRampToValueAtTime(CUE_LEVELS.splash * 0.6, time + 0.004);
-    plopEnvelope.gain.exponentialRampToValueAtTime(0.0001, time + 0.15);
-    plop.connect(plopEnvelope).connect(splash);
-    plop.start(time);
-    plop.stop(time + 0.16);
+    createThump(time, { from: 320, to: 110, dropSeconds: 0.12, fadeSeconds: 0.15, level: CUE_LEVELS.splash * 0.6 }).connect(splash);
 
     connectToMix(splash, 0.6);
   }
 
-  const cuePlayers = { breath: playBreath, bell: playBell, slap: playSlap, whoosh: playWhoosh, splash: playSplash };
+  // The current breaking on the boulder: a wash of spray that darkens as it falls back, with a
+  // low thud under it
+  function playCrash(time) {
+    const crash = context.createGain();
+
+    const wash = createNoiseVoice(time, 1.7);
+    wash.filter.type = 'lowpass';
+    wash.filter.frequency.setValueAtTime(5200, time);
+    wash.filter.frequency.exponentialRampToValueAtTime(420, time + 1.6);
+    wash.envelope.gain.linearRampToValueAtTime(CUE_LEVELS.crash, time + 0.03);
+    wash.envelope.gain.exponentialRampToValueAtTime(0.0001, time + 1.65);
+    wash.envelope.connect(crash);
+
+    createThump(time, { from: 95, to: 38, dropSeconds: 0.25, fadeSeconds: 0.5, level: CUE_LEVELS.crash }).connect(crash);
+
+    connectToMix(crash, 0.7);
+  }
+
+  // The farther apart the two lines' notes are, the farther apart they sit, left and right.
+  // They sound while the music is silent, so they go around the music bus.
+  function playTwoVoices(time, { left, right, stepSeconds }) {
+    const widest = Math.max(...right.map((midi, index) => midi - left[index]));
+    left.forEach((lowMidi, index) => {
+      const highMidi = right[index];
+      const pan = ((highMidi - lowMidi) / widest) * TWO_VOICES_PAN;
+      const start = time + index * stepSeconds;
+      const voice = { velocity: CUE_LEVELS.voice, bus: { dry: master, wet: reverb } };
+      playPluck({ ...voice, midi: lowMidi, pan: -pan }, start);
+      playPluck({ ...voice, midi: highMidi, pan }, start);
+    });
+  }
+
+  const cuePlayers = {
+    breath: playBreath,
+    bell: (time) => playBell(time),
+    slap: playSlap,
+    whoosh: playWhoosh,
+    splash: playSplash,
+    crash: playCrash,
+    part: (time) => playTwoVoices(time, TWO_VOICES.part),
+    approach: (time) => playTwoVoices(time, TWO_VOICES.approach),
+    chime: (time) => playBell(time, CHIME_FREQUENCY),
+  };
 
   function stepMelody(position) {
     const move = pick(MELODY_MOVES);
@@ -635,12 +729,28 @@ export function createSoundscape() {
     }
   }
 
-  // Called every frame by the scene; only a change of state starts a fade
-  function setWater(value) {
-    if (value === isWaterOn) return;
-    isWaterOn = value;
+  // name is one of the WATER_BEDS, or null for silence. Called every frame by the scene; only a
+  // change starts a fade.
+  function setWater(name) {
+    if (name === waterName) return;
+    const previousName = waterName;
+    waterName = name;
     if (!context) return;
-    rampTo(waterLevel.gain, value ? LEVELS.water : 0, value ? WATER_IN_SECONDS : WATER_OUT_SECONDS);
+    if (previousName) {
+      rampTo(waterLevels.get(previousName).gain, 0, WATER_BEDS[previousName].outSeconds);
+    }
+    if (name) {
+      rampTo(waterLevels.get(name).gain, WATER_BEDS[name].level, WATER_BEDS[name].inSeconds);
+    }
+  }
+
+  // 0 while the stream is whole, 1 while it is divided in two. Called every frame by the scene.
+  function setWaterSpread(value) {
+    if (value === waterSpread) return;
+    waterSpread = value;
+    rapidsPanners?.forEach(({ side, panner }) => {
+      panner.pan.setTargetAtTime(getRapidsPan(side), context.currentTime, SPREAD_GLIDE_SECONDS);
+    });
   }
 
   // One-shot sound effects, fired as the sequence passes them
@@ -656,6 +766,7 @@ export function createSoundscape() {
     setRunning,
     setMusicDucked,
     setWater,
+    setWaterSpread,
     playCue,
   };
 }

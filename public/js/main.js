@@ -1,18 +1,21 @@
 import * as THREE from 'three';
-import { createInsertShots } from './celArt.js';
-import { createDirector, fitFieldOfView, LOOP_SECONDS, STILL_FRAME_TIME } from './director.js';
-import { createKarutaHall } from './karutaHall.js';
-import { createPostPass } from './postPass.js';
+import { fitFieldOfView } from './director.js';
+import { createFrameBudget } from './frameBudget.js';
+import { createPoems } from './poemList.js';
+import { createPostPass, QUALITY_LEVELS } from './postPass.js';
 import { createSoundscape } from './soundscape.js';
-import { createTatsutaRiver } from './tatsutaRiver.js';
 
 /**************************************************************
 DOM selectors
 ***************************************************************/
 const sceneCanvas = document.querySelector('.sceneCanvas');
+const sceneLoading = document.querySelector('.sceneLoading');
 const sceneError = document.querySelector('.sceneError');
 const syllableCue = document.querySelector('.syllableCue');
-const poemCard = document.querySelector('.poemCard');
+const poemCards = [...document.querySelectorAll('.poemCard')];
+const poemPicker = document.querySelector('.poemPicker');
+const poemButtons = [...document.querySelectorAll('.poemButton')];
+const poemCredits = [...document.querySelectorAll('.creditPoem')];
 const motionToggle = document.querySelector('.motionToggle');
 const motionToggleLabel = document.querySelector('.motionToggleLabel');
 const soundToggle = document.querySelector('.soundToggle');
@@ -22,19 +25,22 @@ const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 const MAX_PIXEL_RATIO = 2;
 // Caps the time step after a stall so the scene never jumps ahead
 const MAX_FRAME_SECONDS = 0.1;
+// How long after the first frame the other poems' shaders are built: once it is on screen, but
+// while a playing scene is still fading in from blank paper
+const PREPARE_DELAY_MS = 100;
 
 let renderer = null;
-let scene = null;
 let camera = null;
-let hall = null;
-let river = null;
-let inserts = null;
-let director = null;
 let postPass = null;
+let poems = [];
+let poem = null;
+let poemTime = 0;
+let previousPoemTime = 0;
 let isPlaying = !reducedMotionQuery.matches;
-let sceneTime = 0;
-let previousLoopTime = 0;
 let lastFrameTime = null;
+let qualityLevel = 0;
+const rehearsedPoems = new Set();
+const frameBudget = createFrameBudget();
 const soundscape = createSoundscape();
 const drawingBufferSize = new THREE.Vector2();
 const shakeOffset = new THREE.Vector3();
@@ -46,8 +52,10 @@ Helpers
 function showError(message) {
   sceneError.textContent = message;
   sceneError.hidden = false;
+  sceneLoading.hidden = true;
   motionToggle.hidden = true;
   soundToggle.hidden = true;
+  poemPicker.hidden = true;
 }
 
 // The renderer exists before the fonts load; the scene is only ready once setup finishes
@@ -59,10 +67,12 @@ function updateMotionToggle() {
   motionToggleLabel.textContent = isPlaying ? 'Pause' : 'Play';
 }
 
+// Sound that is switched on still waits for the animation, and the label says so
 function updateSoundToggle() {
+  if (soundToggle.disabled) return;
   const isOn = soundscape.isEnabled();
   soundToggle.setAttribute('aria-pressed', String(isOn));
-  soundToggleState.textContent = isOn ? 'on' : 'off';
+  soundToggleState.textContent = isOn ? (isPlaying ? 'on' : 'paused') : 'off';
 }
 
 // Sound follows the scene: it stops with Pause and while the tab is hidden
@@ -74,13 +84,22 @@ async function syncSound() {
   }
 }
 
-// Dev server only: ?t=8 opens the sequence paused at 8 seconds, to inspect that moment.
-// Vite removes this branch from production builds.
-function getRequestedStartTime() {
+// The dev server only: ?t=8 opens any poem paused at 8 seconds, to inspect that moment, and
+// ?quality=2 holds one of the QUALITY_LEVELS. Vite removes this from production builds.
+function getDevSetting(name) {
   if (!import.meta.env.DEV) return null;
-  const param = new URLSearchParams(window.location.search).get('t');
-  const requested = Number(param);
-  return param !== null && Number.isFinite(requested) ? requested : null;
+  const param = new URLSearchParams(window.location.search).get(name);
+  const value = Number(param);
+  return param !== null && Number.isFinite(value) ? value : null;
+}
+
+// Poem links look like karakurenai.netlify.app/#77
+function findLinkedPoem() {
+  return poems.find(({ number }) => window.location.hash === `#${number}`);
+}
+
+function belongsToPoem(element) {
+  return Number(element.dataset.poem) === poem.number;
 }
 
 function updateCamera({ camera: shot, fx }) {
@@ -104,72 +123,131 @@ function getPointScale() {
   return drawingBufferSize.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
 }
 
-function updateEffects({ fx }) {
+function getFrameAt(time) {
+  return poem.getFrame(time, { reducedMotion: reducedMotionQuery.matches, aspect: camera.aspect });
+}
+
+function updatePicture({ fx }) {
   const { uniforms } = postPass;
   uniforms.impact.value = fx.impact;
   uniforms.fade.value = fx.fade;
+  uniforms.glow.value = fx.glow ?? 0;
   uniforms.speedLines.value = fx.speedLines;
   if (fx.speedLines > 0) {
-    // Lines radiate from wherever the flying card is on screen
-    speedCenter.copy(hall.heroCard.mesh.position).project(camera);
+    speedCenter.copy(poem.getActionPoint()).project(camera);
     uniforms.speedCenter.value.set(speedCenter.x * 0.5 + 0.5, speedCenter.y * 0.5 + 0.5);
   }
-  syllableCue.classList.toggle('isVisible', fx.syllable);
-  poemCard.classList.toggle('isVisible', fx.poem);
 }
 
-function updateSound({ fx }, loopTime) {
+function updateOverlays({ fx }) {
+  syllableCue.classList.toggle('isVisible', fx.syllable);
+  poemCards.forEach((card) => card.classList.toggle('isVisible', fx.poem && belongsToPoem(card)));
+}
+
+function updateSound({ fx }) {
   soundscape.setMusicDucked(fx.musicDucked);
   soundscape.setWater(fx.water);
-  director.getCues(previousLoopTime, loopTime).forEach((cue) => soundscape.playCue(cue));
+  soundscape.setWaterSpread(fx.waterSpread ?? 0);
+  poem.getCues(previousPoemTime, poemTime).forEach((cue) => soundscape.playCue(cue));
 }
 
 /**************************************************************
 Main logic
 ***************************************************************/
-function renderFrame() {
-  const loopTime = sceneTime % LOOP_SECONDS;
-  const frame = director.getFrame(loopTime, { reducedMotion: reducedMotionQuery.matches });
-
+// Moves the camera and the poem's world to a frame, and returns the view to draw
+function stageFrame(frame, time) {
   // Insert shots are flat drawings with their own camera; the 3D camera holds still meanwhile
   if (!frame.insert) {
     updateCamera(frame);
   }
-  if (frame.world === 'river') {
-    river.update({ drawnTime: frame.drawnTime, fx: frame.fx });
-  } else {
-    hall.update({
-      time: sceneTime,
-      drawnTime: frame.drawnTime,
-      fx: frame.fx,
-      pointScale: getPointScale(),
-      cameraPosition: camera.position,
-    });
-  }
-  updateEffects(frame);
-  updateSound(frame, loopTime);
-  previousLoopTime = loopTime;
-  postPass.render(sceneTime, getView(frame));
+  const view = poem.getView({ frame, time, camera, pointScale: getPointScale() });
+  updatePicture(frame);
+  return view;
 }
 
-// What the post pass draws this frame: an insert drawing, the river, or (by default) the hall
-function getView(frame) {
-  if (frame.insert) return inserts.getView(frame, camera.aspect);
-  if (frame.world === 'river') return { scene: river.scene, camera, ink: true };
-  return undefined;
+// Some graphics drivers only finish a shader when it first draws, and that wait would show as a
+// stutter at the first cut to each world. So a poem draws all its worlds once before it starts
+// playing, while the screen is still blank paper. A paused one has no cuts to prepare for.
+function rehearsePoem() {
+  rehearsedPoems.add(poem);
+  poem.sceneTimes.forEach((time) => postPass.rehearse(time, stageFrame(getFrameAt(time), time)));
+}
+
+function renderFrame() {
+  if (isPlaying && !rehearsedPoems.has(poem)) {
+    rehearsePoem();
+  }
+  const frame = getFrameAt(poemTime);
+  const view = stageFrame(frame, poemTime);
+  updateOverlays(frame);
+  updateSound(frame);
+  previousPoemTime = poemTime;
+  postPass.render(poemTime, view);
+}
+
+function preparePoem({ scenes }) {
+  scenes.forEach(postPass.prepare);
+}
+
+function prepareOtherPoems() {
+  poems.filter((other) => !rehearsedPoems.has(other)).forEach(preparePoem);
+}
+
+function showPoem(nextPoem, startTime) {
+  poem = nextPoem;
+  poemTime = startTime;
+  previousPoemTime = startTime;
+  syllableCue.textContent = poem.syllable;
+  sceneCanvas.setAttribute('aria-label', poem.description);
+  poemCredits.forEach((credit) => {
+    credit.hidden = !belongsToPoem(credit);
+  });
+  poemButtons.forEach((button) => button.setAttribute('aria-current', String(belongsToPoem(button))));
+}
+
+// The poems follow one another; after the last, the first comes round again
+function advanceTime(seconds) {
+  poemTime += seconds;
+  if (poemTime >= poem.loopSeconds) {
+    const nextPoem = poems[(poems.indexOf(poem) + 1) % poems.length];
+    showPoem(nextPoem, poemTime - poem.loopSeconds);
+  }
+}
+
+// A playing scene starts the chosen poem from the top; a paused one shows its still frame
+function getOpeningTime(openingPoem) {
+  return getDevSetting('t') ?? (isPlaying ? 0 : openingPoem.stillFrameTime);
+}
+
+function jumpToPoem(nextPoem) {
+  showPoem(nextPoem, getOpeningTime(nextPoem));
+  if (!isPlaying) {
+    renderFrame();
+  }
+}
+
+function lowerQuality() {
+  if (qualityLevel === QUALITY_LEVELS.length - 1) return;
+  qualityLevel += 1;
+  resizeScene();
 }
 
 function animate(now) {
   if (lastFrameTime === null) {
     lastFrameTime = now;
   }
-  sceneTime += Math.min((now - lastFrameTime) / 1000, MAX_FRAME_SECONDS);
+  const frameMs = now - lastFrameTime;
   lastFrameTime = now;
+  if (getDevSetting('quality') === null && frameBudget.isTooSlow(frameMs)) {
+    lowerQuality();
+  }
+  advanceTime(Math.min(frameMs / 1000, MAX_FRAME_SECONDS));
   renderFrame();
 }
 
 function startLoop() {
   lastFrameTime = null;
+  frameBudget.reset();
   renderer.setAnimationLoop(animate);
 }
 
@@ -180,6 +258,7 @@ function stopLoop() {
 function play() {
   isPlaying = true;
   updateMotionToggle();
+  updateSoundToggle();
   if (!document.hidden) {
     startLoop();
   }
@@ -189,30 +268,23 @@ function play() {
 function pause() {
   isPlaying = false;
   updateMotionToggle();
+  updateSoundToggle();
   stopLoop();
   syncSound();
-}
-
-function toggleMotion() {
-  if (!isSceneReady()) return;
-  if (isPlaying) {
-    pause();
-  } else {
-    play();
-  }
 }
 
 function resizeScene() {
   if (!isSceneReady()) return;
   const width = sceneCanvas.clientWidth;
   const height = sceneCanvas.clientHeight;
-  const pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
+  const quality = QUALITY_LEVELS[qualityLevel];
+  const pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO) * quality.scale;
 
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
-  postPass.setSize(Math.round(width * pixelRatio), Math.round(height * pixelRatio), pixelRatio);
+  postPass.setSize(Math.round(width * pixelRatio), Math.round(height * pixelRatio), pixelRatio, quality);
 
   // A paused scene still needs to redraw at the new size
   if (!isPlaying) {
@@ -220,14 +292,16 @@ function resizeScene() {
   }
 }
 
-function handleVisibilityChange() {
+/**************************************************************
+Handlers
+***************************************************************/
+function toggleMotion() {
   if (!isSceneReady()) return;
-  if (document.hidden) {
-    stopLoop();
-  } else if (isPlaying) {
-    startLoop();
+  if (isPlaying) {
+    pause();
+  } else {
+    play();
   }
-  syncSound();
 }
 
 // Browsers only let audio start from a click, so the soundscape is built here
@@ -242,9 +316,42 @@ async function toggleSound() {
   }
 }
 
+function handlePoemButton(event) {
+  if (!isSceneReady()) return;
+  const { poem: number } = event.currentTarget.dataset;
+  window.history.replaceState(null, '', `#${number}`);
+  jumpToPoem(findLinkedPoem());
+}
+
+function handleHashChange() {
+  const linkedPoem = findLinkedPoem();
+  if (isSceneReady() && linkedPoem) {
+    jumpToPoem(linkedPoem);
+  }
+}
+
+function handleVisibilityChange() {
+  if (!isSceneReady()) return;
+  if (document.hidden) {
+    stopLoop();
+  } else if (isPlaying) {
+    startLoop();
+  }
+  syncSound();
+}
+
 function handleReducedMotionChange(event) {
   if (event.matches && isPlaying) {
     pause();
+  }
+}
+
+// The browser can take the GPU away (a driver reset, a laptop waking up). three.js rebuilds
+// its resources once it returns, but a paused scene has no next frame to draw them in.
+function handleContextRestored() {
+  rehearsedPoems.clear();
+  if (isSceneReady() && !isPlaying) {
+    window.requestAnimationFrame(renderFrame);
   }
 }
 
@@ -253,40 +360,28 @@ async function init() {
     renderer = new THREE.WebGLRenderer({ canvas: sceneCanvas, powerPreference: 'high-performance' });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-
-    scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(35, 1, 1, 2000);
-    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
-    hall = await createKarutaHall({ maxAnisotropy });
-    river = createTatsutaRiver({ heroCard: hall.heroCard });
-    inserts = await createInsertShots({ maxAnisotropy });
-    scene.add(hall.group);
-    scene.background = hall.background;
-    director = createDirector({
-      heroPosition: hall.heroRestPosition,
-      readerPosition: hall.readerPosition,
-      riverCardAfter: river.getCardPositionAfter,
-    });
-    postPass = createPostPass(renderer, scene, camera);
+    poems = await createPoems({ maxAnisotropy: renderer.capabilities.getMaxAnisotropy() });
+    postPass = createPostPass(renderer, camera);
+    qualityLevel = getDevSetting('quality') ?? 0;
 
-    // Reduced motion opens paused on the river with the poem showing
-    if (reducedMotionQuery.matches) {
-      sceneTime = STILL_FRAME_TIME;
-    }
-    const requestedStartTime = getRequestedStartTime();
-    if (requestedStartTime !== null) {
-      sceneTime = requestedStartTime;
+    // Reduced motion opens paused on the poem's still frame, with the poem showing
+    if (getDevSetting('t') !== null) {
       isPlaying = false;
     }
-    previousLoopTime = sceneTime % LOOP_SECONDS;
+    const firstPoem = findLinkedPoem() ?? poems[0];
+    showPoem(firstPoem, getOpeningTime(firstPoem));
 
+    preparePoem(firstPoem);
     resizeScene();
     renderFrame();
     updateMotionToggle();
+    sceneLoading.hidden = true;
     soundToggle.hidden = !soundscape.isSupported;
     if (isPlaying) {
       play();
     }
+    window.setTimeout(prepareOtherPoems, PREPARE_DELAY_MS);
   } catch (error) {
     console.error(error);
     renderer = null;
@@ -299,7 +394,10 @@ Event listeners
 ***************************************************************/
 motionToggle.addEventListener('click', toggleMotion);
 soundToggle.addEventListener('click', toggleSound);
+poemButtons.forEach((button) => button.addEventListener('click', handlePoemButton));
+sceneCanvas.addEventListener('webglcontextrestored', handleContextRestored);
 window.addEventListener('resize', resizeScene);
+window.addEventListener('hashchange', handleHashChange);
 document.addEventListener('visibilitychange', handleVisibilityChange);
 reducedMotionQuery.addEventListener('change', handleReducedMotionChange);
 

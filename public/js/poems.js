@@ -25,10 +25,12 @@ export const POEMS = [
   { number: 41, poet: 'Mibu no Tadami', lower: 'ひとしれずこそ おもひそめしか' },
   { number: 61, poet: 'Ise no Taifu', lower: 'けふここのへに にほひぬるかな' },
   { number: 69, poet: 'Nōin', lower: 'たつたのかはの にしきなりけり' },
+  { number: 77, poet: 'Retired Emperor Sutoku', lower: 'われてもすゑに あはむとぞおもふ' },
 ];
 
-// No. 17, "Chihayaburu", is the card the whole sequence follows.
-export const HERO_POEM_NUMBER = 17;
-
-// The upper verse of No. 17 as printed on the reader's card, one line per column
-export const HERO_READING_LINES = ['ちはやぶる', '神代もきかず', '竜田川'];
+// The upper verses as printed on the reader's card, one line per column, for the poems that
+// have their own sequence
+export const READING_LINES = {
+  17: ['ちはやぶる', '神代もきかず', '竜田川'],
+  77: ['瀬をはやみ', '岩にせかるる', '滝川の'],
+};

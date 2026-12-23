@@ -7,11 +7,12 @@ import {
   createSeededRandom,
   createTatamiTexture,
   createToonMaterial,
-  getTorifudaText,
-  loadCardFont,
 } from './materials.js';
-import { HERO_POEM_NUMBER, POEMS } from './poems.js';
+import { POEMS } from './poems.js';
 import { FX_LAYER } from './postPass.js';
+
+// The match. Every poem's sequence starts in this hall, and its module passes in a match
+// object: which card is taken and how, which cards are already gone, and the light.
 
 // World units are centimetres
 const CARD_WIDTH = 5.2;
@@ -35,19 +36,11 @@ const WINDOW = { bottom: 48, top: 200, centerX: -60, halfWidth: 120 };
 const LATTICE = { columnSpacing: 30, rowSpacing: 32, barSize: 2.4, barDepth: 3 };
 const LATTICE_Z = ROOM.minZ - ROOM.wallThickness / 2;
 
-// Points toward a low afternoon sun, about 30 degrees above the horizon
-const SUN_DIRECTION = new THREE.Vector3(-0.3, 0.62, -1).normalize();
-
 const COLORS = {
-  exterior: '#fff4dc',
   wall: '#efe2c6',
   wood: '#7a5238',
   underlay: '#c9c690',
   cardBack: '#3f7a4c',
-  sun: '#ffdcaa',
-  skyFill: '#aa9cf0',
-  groundFill: '#e6cda8',
-  beam: '#ffe6b8',
 };
 
 // Mid-match: 12 cards left in each territory, 3 rows per side, grouped left and right
@@ -64,7 +57,12 @@ const TERRITORY_ROWS = {
     [-38.5, 30, 38.5],
   ],
 };
-const HERO_SLOT = { side: 'player', rowIndex: 1, index: 1 };
+// The cards the poems follow have fixed places, so each one waits on the board during the
+// others' matches. The rest are dealt at random.
+const RESERVED_SLOTS = {
+  17: { side: 'player', rowIndex: 1, index: 1 },
+  77: { side: 'opponent', rowIndex: 2, index: 0 },
+};
 
 // The reader kneels beside the board on the centre line, facing it
 const READER_POSITION = new THREE.Vector3(-80, 0, 0);
@@ -76,24 +74,22 @@ const READER_POSITION = new THREE.Vector3(-80, 0, 0);
 const READER_ART = { anchor: [255, 660], scale: 0.169 };
 const HAND_ART = { anchor: [200, 140], scale: 0.07, lift: 2.5 };
 
-// The path of the sweep across the player's cards, from the player's right to left. It starts
-// inside the sweep shot's frame, so the hand is seen at the ready.
-const SWEEP_PATH = [new THREE.Vector3(1, 2.5, 20), new THREE.Vector3(-8, 4, 16), new THREE.Vector3(-26, 3, 8)];
-
-// The swept card arcs up toward the camera and tumbles end over end
-const FLIGHT_CONTROL = new THREE.Vector3(1, 15, 4);
-const FLIGHT_END = new THREE.Vector3(4, 10, 11);
-const FLIGHT_TUMBLES = 2.5;
 // Cards this close to the hero card skid when it is swept away
 const SKID_RADIUS = 14;
+// The reader turns to face the camera. Turning by less than this (a quarter of a degree) leaves
+// their shadow as it is, because redrawing the shadows every frame is slow on weak GPUs.
+const READER_SHADOW_STEP = THREE.MathUtils.degToRad(0.25);
 
 const DUST_COUNT = 220;
 const SPARKLE_COUNT = 6;
+// How far the light around a card reaches past its edges
+const GLOW_MARGIN = 3;
 const FX_COLORS = {
   dust: '#fff1d6',
   ring: '#ece6ff',
   smear: '#fff6ec',
   sparkle: '#fff4c8',
+  glow: '#d8183c',
 };
 
 /**************************************************************
@@ -243,14 +239,14 @@ function createSideWalls() {
 /**************************************************************
 Light
 ***************************************************************/
-function createLights() {
+function createLights({ sunDirection, colors }) {
   const group = new THREE.Group();
 
   // Lavender fill keeps shadows soft and coloured instead of black
-  const fill = new THREE.HemisphereLight(COLORS.skyFill, COLORS.groundFill, 2.1);
+  const fill = new THREE.HemisphereLight(colors.skyFill, colors.groundFill, 2.1);
 
-  const sun = new THREE.DirectionalLight(COLORS.sun, 2.2);
-  sun.position.copy(SUN_DIRECTION).multiplyScalar(500);
+  const sun = new THREE.DirectionalLight(colors.sun, 2.2);
+  sun.position.copy(sunDirection).multiplyScalar(500);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -265,7 +261,7 @@ function createLights() {
 
 // Translucent shafts from the window to the floor. Each point traces back toward the sun
 // to the lattice plane, so the shafts break into bands where the bars block the light.
-function createSunBeams() {
+function createSunBeams({ sunDirection, colors }) {
   const openingLeft = WINDOW.centerX - WINDOW.halfWidth;
   const openingRight = WINDOW.centerX + WINDOW.halfWidth;
   const windowCorners = [
@@ -275,7 +271,7 @@ function createSunBeams() {
     new THREE.Vector3(openingLeft, WINDOW.bottom, ROOM.minZ),
   ];
   const floorCorners = windowCorners.map((corner) =>
-    corner.clone().addScaledVector(SUN_DIRECTION, -corner.y / SUN_DIRECTION.y)
+    corner.clone().addScaledVector(sunDirection, -corner.y / sunDirection.y)
   );
 
   const geometry = new THREE.BufferGeometry();
@@ -285,9 +281,9 @@ function createSunBeams() {
 
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      beamColor: { value: new THREE.Color(COLORS.beam) },
+      beamColor: { value: new THREE.Color(colors.beam) },
       opacity: { value: 0.12 },
-      sunDirection: { value: SUN_DIRECTION },
+      sunDirection: { value: sunDirection },
       latticeZ: { value: LATTICE_Z },
       latticeOrigin: { value: new THREE.Vector2(WINDOW.centerX, WINDOW.bottom) },
       paneSize: { value: new THREE.Vector2(LATTICE.columnSpacing, LATTICE.rowSpacing) },
@@ -339,7 +335,7 @@ Effects
 ***************************************************************/
 // Dust motes drifting inside the sun beams. Each mote sits somewhere along a ray between
 // the window and the floor, and wanders around that spot in the vertex shader.
-function createDust(random) {
+function createDust(random, sunDirection) {
   const openingLeft = WINDOW.centerX - WINDOW.halfWidth;
   const positions = new Float32Array(DUST_COUNT * 3);
   const seeds = new Float32Array(DUST_COUNT);
@@ -350,8 +346,8 @@ function createDust(random) {
       WINDOW.bottom + random() * (WINDOW.top - WINDOW.bottom),
       ROOM.minZ
     );
-    const rayLength = mote.y / SUN_DIRECTION.y;
-    mote.addScaledVector(SUN_DIRECTION, -(0.15 + random() * 0.8) * rayLength);
+    const rayLength = mote.y / sunDirection.y;
+    mote.addScaledVector(sunDirection, -(0.15 + random() * 0.8) * rayLength);
     positions.set([mote.x, mote.y, mote.z], index * 3);
     seeds[index] = random();
   });
@@ -542,16 +538,71 @@ function createSparkles(random) {
   return { sparkles, offsets };
 }
 
+// A crimson light around a card's edges: the player's eye on it, or the memory of one just taken
+function createCardGlow() {
+  const width = CARD_WIDTH + GLOW_MARGIN * 2;
+  const length = CARD_LENGTH + GLOW_MARGIN * 2;
+  const geometry = new THREE.PlaneGeometry(width, length);
+  geometry.rotateX(-Math.PI / 2);
+
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      strength: { value: 0 },
+      color: { value: new THREE.Color(FX_COLORS.glow) },
+      planeSize: { value: new THREE.Vector2(width, length) },
+      cardSize: { value: new THREE.Vector2(CARD_WIDTH, CARD_LENGTH) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float strength;
+      uniform vec3 color;
+      uniform vec2 planeSize;
+      uniform vec2 cardSize;
+      varying vec2 vUv;
+
+      void main() {
+        // Distance from the card's edge: negative inside the card, positive outside
+        vec2 fromCard = abs((vUv - 0.5) * planeSize) - cardSize * 0.5;
+        float edge = length(max(fromCard, 0.0)) + min(max(fromCard.x, fromCard.y), 0.0);
+        float line = 1.0 - smoothstep(0.1, 0.4, abs(edge));
+        float halo = edge > 0.0 ? exp(-edge * 1.3) * 0.7 : 0.1;
+        gl_FragColor = vec4(color, clamp(max(line, halo), 0.0, 1.0) * strength);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+  });
+
+  const glow = new THREE.Mesh(geometry, material);
+  glow.layers.set(FX_LAYER);
+  glow.visible = false;
+  return glow;
+}
+
 /**************************************************************
 Cards
 ***************************************************************/
-function createCards(maxAnisotropy, random) {
+function findReservedNumber(slot) {
+  const reserved = Object.entries(RESERVED_SLOTS).find(
+    ([, { side, rowIndex, index }]) => slot.side === side && slot.rowIndex === rowIndex && slot.index === index
+  );
+  return reserved ? Number(reserved[0]) : null;
+}
+
+// The deal comes out the same for every poem's match, so the board carries over between them
+function createCards(maxAnisotropy, random, { heroPoemNumber, takenPoemNumbers }) {
   const group = new THREE.Group();
   const geometry = new THREE.BoxGeometry(CARD_WIDTH, CARD_THICKNESS, CARD_LENGTH);
   const edgeMaterial = createToonMaterial({ color: COLORS.cardBack });
-  const heroPoem = POEMS.find((poem) => poem.number === HERO_POEM_NUMBER);
   const otherPoems = shuffle(
-    POEMS.filter((poem) => poem.number !== HERO_POEM_NUMBER),
+    POEMS.filter((poem) => !(poem.number in RESERVED_SLOTS)),
     random
   );
 
@@ -560,9 +611,10 @@ function createCards(maxAnisotropy, random) {
   );
 
   const cards = slots.map((slot) => {
-    const isHero =
-      slot.side === HERO_SLOT.side && slot.rowIndex === HERO_SLOT.rowIndex && slot.index === HERO_SLOT.index;
-    const poem = isHero ? heroPoem : otherPoems.pop();
+    const reservedNumber = findReservedNumber(slot);
+    const poem = reservedNumber ? POEMS.find(({ number }) => number === reservedNumber) : otherPoems.pop();
+    const isHero = poem.number === heroPoemNumber;
+    const isTaken = takenPoemNumbers.includes(poem.number);
     const faceMaterial = createToonMaterial({
       map: createCardFaceTexture({
         lowerVerse: poem.lower,
@@ -591,9 +643,11 @@ function createCards(maxAnisotropy, random) {
     mesh.rotation.y = (slot.side === 'player' ? 0 : Math.PI) + (random() - 0.5) * 0.04;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    // A taken card leaves its place empty
+    mesh.visible = !isTaken;
     group.add(mesh);
 
-    return { mesh, poem, isHero };
+    return { mesh, poem, isHero, isTaken };
   });
 
   return { group, cards };
@@ -602,49 +656,53 @@ function createCards(maxAnisotropy, random) {
 /**************************************************************
 Hall
 ***************************************************************/
-export async function createKarutaHall({ maxAnisotropy }) {
+export function createKarutaHall({ maxAnisotropy, match }) {
   const random = createSeededRandom(17);
-  await loadCardFont(POEMS.map((poem) => getTorifudaText(poem.lower)).join(''));
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(match.colors.exterior);
 
-  const group = new THREE.Group();
-  const { group: cardGroup, cards } = createCards(maxAnisotropy, random);
-  const beams = createSunBeams();
+  const { group: cardGroup, cards } = createCards(maxAnisotropy, random, match);
+  const beams = createSunBeams(match);
   const baseBeamOpacity = beams.material.uniforms.opacity.value;
-  const dust = createDust(random);
+  const dust = createDust(random, match.sunDirection);
   const rings = createSoundRings();
-  const sweepCurve = new THREE.QuadraticBezierCurve3(...SWEEP_PATH);
+  const heroGlow = createCardGlow();
+  const takenGlow = createCardGlow();
+  const sweepCurve = new THREE.QuadraticBezierCurve3(...match.sweepPath);
   const smear = createSmear(sweepCurve);
   const { sparkles, offsets: sparkleOffsets } = createSparkles(random);
 
   // Characters are flat cels standing in the room; the reader casts a shadow on the tatami
   const reader = createCutout(readerSvg, { ...READER_ART, castShadow: true });
   reader.position.copy(READER_POSITION);
-  // Mirrored so the fingers lead the sweep toward the player's left
-  const hand = createCutout(playerHandSvg, { ...HAND_ART, mirror: true });
+  const hand = createCutout(playerHandSvg, { ...HAND_ART, mirror: match.mirrorHand });
   hand.visible = false;
 
-  group.add(
+  scene.add(
     reader,
     hand,
     createFloor(maxAnisotropy),
     createWindowWall(),
     createSideWalls(),
-    createLights(),
+    createLights(match),
     cardGroup,
     beams,
     dust,
     smear,
     sparkles,
+    heroGlow,
+    takenGlow,
     ...rings.map(({ mesh }) => mesh)
   );
 
   // Resting places, so every loop starts from the same layout
   const heroCard = cards.find((card) => card.isHero);
+  const takenCard = cards.find((card) => card.isTaken);
   const heroRest = { position: heroCard.mesh.position.clone(), rotation: heroCard.mesh.rotation.clone() };
   const flightCurve = new THREE.QuadraticBezierCurve3(
     heroRest.position.clone(),
-    heroRest.position.clone().add(FLIGHT_CONTROL),
-    heroRest.position.clone().add(FLIGHT_END)
+    heroRest.position.clone().add(match.flight.control),
+    heroRest.position.clone().add(match.flight.end)
   );
   const neighbours = cards
     .filter((card) => !card.isHero && card.mesh.position.distanceTo(heroRest.position) < SKID_RADIUS)
@@ -664,9 +722,9 @@ export async function createKarutaHall({ maxAnisotropy }) {
     if (fx.flight > 0) {
       heroCard.mesh.position.copy(flightCurve.getPoint(fx.flight));
       heroCard.mesh.rotation.set(
-        heroRest.rotation.x - fx.flight * FLIGHT_TUMBLES * Math.PI * 2,
-        heroRest.rotation.y + fx.flight * 0.6,
-        heroRest.rotation.z + fx.flight * Math.PI * 1.5
+        heroRest.rotation.x + fx.flight * match.flight.turn.x,
+        heroRest.rotation.y + fx.flight * match.flight.turn.y,
+        heroRest.rotation.z + fx.flight * match.flight.turn.z
       );
     } else {
       heroCard.mesh.position.copy(heroRest.position);
@@ -705,12 +763,21 @@ export async function createKarutaHall({ maxAnisotropy }) {
     sparkles.material.uniforms.pointScale.value = pointScale;
   }
 
+  function updateGlow(glow, card, strength = 0) {
+    glow.visible = Boolean(card) && strength > 0;
+    if (!glow.visible) return;
+    glow.material.uniforms.strength.value = strength;
+    glow.position.set(card.mesh.position.x, CARD_THICKNESS + 0.1, card.mesh.position.z);
+    glow.rotation.y = card.mesh.rotation.y;
+  }
+
   // Cels always face the camera, turning only around the vertical axis so they stay upright
   function faceCamera(cutout, cameraPosition) {
     cutout.rotation.y = Math.atan2(cameraPosition.x - cutout.position.x, cameraPosition.z - cutout.position.z);
   }
 
   function updateCharacters(fx, cameraPosition) {
+    reader.visible = !fx.readerHidden;
     faceCamera(reader, cameraPosition);
     hand.visible = fx.handVisible;
     if (fx.handVisible) {
@@ -720,22 +787,31 @@ export async function createKarutaHall({ maxAnisotropy }) {
     }
   }
 
-  // time drives smooth light changes; drawnTime (stepped on twos) drives drawn motion
+  // Where everything that casts a shadow is, as one value. The post pass redraws the shadows
+  // only when it changes.
+  function getShadowState(fx) {
+    return [fx.flight, fx.skid, reader.visible, Math.round(reader.rotation.y / READER_SHADOW_STEP)].join();
+  }
+
+  // time drives smooth light changes; drawnTime (stepped on twos) drives drawn motion.
+  // Returns the shadow state for the post pass.
   function update({ time, drawnTime, fx, pointScale, cameraPosition }) {
     // A slow breath in the light, as if thin clouds pass the sun
     beams.material.uniforms.opacity.value = baseBeamOpacity * (0.85 + 0.15 * Math.sin(time * 0.6));
     updateCards(fx);
     updateEffects(fx, drawnTime, pointScale);
+    updateGlow(heroGlow, heroCard, fx.heroGlow);
+    updateGlow(takenGlow, takenCard, fx.takenGlow);
     updateCharacters(fx, cameraPosition);
+    return getShadowState(fx);
   }
 
   return {
-    group,
-    cards,
+    scene,
     heroCard,
     heroRestPosition: heroRest.position.clone(),
+    takenPosition: takenCard?.mesh.position.clone(),
     readerPosition: READER_POSITION.clone(),
-    background: new THREE.Color(COLORS.exterior),
     update,
   };
 }

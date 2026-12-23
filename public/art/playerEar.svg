@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <!-- Insert shot: the player listening, eyes closed, as the first sound of the poem closes in on
+       the ear. The player faces the window (left), and the reader is on this side of them. Drawn
+       for three's SVGLoader. The face, hair, neck and collar bleed about 500 units past the top
+       and bottom of the 1600 x 900 sheet, because tall phone screens show more than the sheet's
+       height. The four "wave" layers are the four drawings of the sound; code shows one at a
+       time. -->
+
+  <!-- The room beyond, then the neck in the shadow of the jaw, and the collars -->
+  <rect x="-60" y="-520" width="1720" height="1940" fill="#f3b98a"/>
+  <path fill="#cf8d7c" stroke="#3b2418" stroke-width="6" stroke-linejoin="round" d="M470,760 C520,900 500,1080 380,1420 L1290,1420 C1220,1200 1180,960 1200,320 L900,320 Z"/>
+  <path fill="#b4705f" d="M480,800 C640,960 900,960 1190,790 L1200,320 L900,320 L470,760 Z"/>
+  <path fill="#f4ebe6" stroke="#3b2418" stroke-width="6" stroke-linejoin="round" d="M250,1420 C420,1290 720,1180 1240,1060 L1320,1190 C900,1270 620,1340 480,1420 Z"/>
+  <path fill="#a3324a" stroke="#3b2418" stroke-width="6" stroke-linejoin="round" d="M480,1420 C620,1340 900,1270 1320,1190 L1400,1420 Z"/>
+
+  <!-- Hair behind the neck -->
+  <path fill="#1b141d" d="M1120,300 L1660,300 L1660,1420 L1310,1420 C1250,1220 1180,1000 1168,780 Z"/>
+
+  <!-- Face: the jaw runs from below the ear down to the chin, off the sheet -->
+  <path fill="#f8d5b6" stroke="#3b2418" stroke-width="6" stroke-linejoin="round" d="M-80,-540 L1100,-540 L1040,520 C1010,600 985,650 960,690 C930,760 880,800 800,826 C560,886 260,960 -80,1090 Z"/>
+  <!-- Evening light through the lattice, falling across the cheek -->
+  <path fill="#ffebcd" fill-opacity="0.8" d="M-80,150 L-80,470 L760,700 L860,560 L860,470 Z"/>
+  <path fill="#ffebcd" fill-opacity="0.8" d="M-80,560 L-80,860 L420,836 L640,760 Z"/>
+  <!-- The shaded underside of the jaw, and the shade in front of the ear -->
+  <path fill="#e2a28a" d="M960,690 C930,760 880,800 800,826 C560,886 260,960 -80,1090 L-80,1010 C260,890 540,830 760,774 C850,748 890,700 900,560 L1000,560 Z"/>
+
+  <!-- The closed eye: brow, crease, lashes -->
+  <path fill="#33232a" d="M20,300 C140,236 320,236 462,306 C330,276 170,276 30,328 Z"/>
+  <path fill="none" stroke="#b9775f" stroke-width="4.5" stroke-linecap="round" d="M96,430 C190,392 320,402 404,452"/>
+  <path fill="#2a1c1f" d="M56,486 C150,560 310,560 424,478 L470,468 L440,494 L478,498 L438,514 L466,532 L424,530 C300,600 140,584 56,486 Z"/>
+  <path fill="none" stroke="#dd8a78" stroke-width="6" stroke-linecap="round" d="M470,640 L500,596 M512,652 L542,608 M554,662 L582,620"/>
+
+  <!-- Hair: the crown swept back over the ear, with the fringe at the brow -->
+  <path fill="#2b1f2a" stroke="#3b2418" stroke-width="6" stroke-linejoin="round" d="M-80,-540 L1660,-540 L1660,1420 L1420,1420 C1330,1200 1250,960 1200,760 C1190,640 1190,560 1150,470 C1130,380 1080,300 1010,262 C950,232 890,250 862,300 C846,340 846,392 852,440 C822,400 800,350 790,296 C760,250 720,214 680,190 C668,240 640,284 604,318 C606,262 596,206 574,160 C520,204 452,238 380,256 C400,214 404,170 396,130 C300,196 190,232 60,246 C96,214 116,180 122,140 C60,170 -10,186 -80,190 Z"/>
+  <!-- Its shade, light and strands -->
+  <path fill="#17111b" d="M1200,760 C1190,640 1190,560 1150,470 C1130,380 1080,300 1010,262 C1110,280 1200,360 1240,480 C1290,640 1330,900 1470,1420 L1420,1420 C1330,1200 1250,960 1200,760 Z"/>
+  <path fill="#6a5068" d="M-80,88 C160,10 420,-40 660,-34 C900,-28 1130,60 1270,214 L1232,206 L1252,262 C1190,190 1130,142 1060,106 L1052,146 L1010,84 C950,60 890,44 826,34 L812,78 L776,28 C680,20 590,24 500,38 L496,80 L456,46 C390,58 330,74 270,94 L262,128 L226,108 C120,144 20,160 -80,166 Z"/>
+  <path fill="#e0936a" d="M680,190 C668,240 640,284 604,318 C632,280 650,236 654,180 Z M396,130 C404,170 400,214 380,256 C390,214 388,176 376,142 Z M122,140 C116,180 96,214 60,246 C84,212 98,178 102,148 Z"/>
+  <path fill="none" stroke="#54404f" stroke-width="5" stroke-linecap="round" d="M700,-260 C900,-220 1120,-80 1250,120 C1380,330 1440,600 1500,900 M820,-10 C960,40 1100,140 1190,290 C1270,430 1310,620 1370,860 M880,160 C1000,170 1110,250 1180,390 M500,-300 C560,-160 590,-20 590,110 M260,-300 C330,-180 380,-40 392,90"/>
+
+  <!-- The side lock, falling in front of the ear -->
+  <path fill="#c98270" fill-opacity="0.75" d="M800,300 C836,420 836,560 800,690 C784,750 760,800 742,826 C800,812 850,790 876,760 C880,640 870,480 852,380 Z"/>
+  <path fill="#2b1f2a" d="M676,150 C742,260 764,360 760,470 C756,600 720,730 654,870 C742,770 800,650 818,520 C832,410 822,320 800,226 L790,120 Z"/>
+  <path fill="none" stroke="#3b2418" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M700,192 C746,276 764,366 760,470 C756,600 720,730 654,870 C742,770 800,650 818,520 C828,440 826,374 814,300"/>
+  <path fill="#e0936a" d="M706,200 C748,284 768,372 764,470 C760,590 730,700 684,806 C716,704 736,600 738,480 C740,380 728,290 706,200 Z"/>
+  <path fill="none" stroke="#54404f" stroke-width="4" stroke-linecap="round" d="M770,250 C796,340 802,430 790,530 C780,610 756,690 724,756"/>
+
+  <!-- The ear -->
+  <g transform="translate(962,432) rotate(7) scale(1.12)">
+    <path fill="#a85f55" d="M-50,150 C-20,190 40,176 62,122 C84,70 128,40 138,-30 C150,-20 140,60 100,110 C76,170 40,214 -20,206 Z"/>
+    <path fill="#f6cdae" d="M-66,-70 C-70,-132 -32,-184 34,-186 C106,-188 136,-122 126,-50 C118,8 88,42 68,80 C52,112 42,164 -8,172 C-50,178 -70,144 -66,104 Z"/>
+    <path fill="#d98f7c" d="M-34,-84 C-30,-122 0,-142 36,-142 C74,-142 92,-106 86,-54 C80,-14 62,10 48,44 C58,-4 66,-60 44,-92 C24,-114 -10,-106 -34,-84 Z"/>
+    <path fill="#c57767" d="M-34,-20 C-12,-52 28,-54 38,-22 C46,12 30,50 4,70 C-14,82 -34,70 -34,48 C-34,32 -20,28 -20,12 C-20,0 -28,-8 -34,-20 Z"/>
+    <path fill="#7a3d3d" d="M-24,6 C-10,-14 14,-8 14,14 C14,36 -4,54 -20,50 C-10,38 -10,20 -24,6 Z"/>
+    <path fill="#fff1da" d="M74,-164 C112,-140 124,-100 116,-50 C110,-10 92,16 74,42 C98,2 108,-40 104,-84 C102,-118 92,-144 74,-164 Z M-50,110 C-52,140 -34,160 -10,158 C10,156 22,140 30,120 C10,142 -26,142 -50,110 Z"/>
+    <path fill="#f6cdae" d="M-70,-16 C-46,-20 -28,-4 -28,14 C-28,34 -44,46 -70,44 Z"/>
+    <path fill="none" stroke="#3b2418" stroke-width="5.5" stroke-linecap="round" d="M-64,-60 C-70,-132 -32,-184 34,-186 C106,-188 136,-122 126,-50 C118,8 88,42 68,80 C52,112 42,164 -8,172 C-46,176 -66,150 -66,116"/>
+    <path fill="none" stroke="#3b2418" stroke-width="4" stroke-linecap="round" d="M-22,-24 C-42,-36 -52,-58 -48,-88 C-44,-130 -10,-154 36,-154 C84,-154 104,-108 98,-52 C92,-8 68,20 52,54 M48,-96 C64,-62 60,-14 42,24 C32,48 22,62 6,74 C-10,84 -30,80 -38,62 M-54,-12 C-36,-10 -28,2 -28,14 C-28,30 -40,42 -56,42"/>
+  </g>
+  <!-- Strands tucked over the top of the ear -->
+  <path fill="#2b1f2a" d="M870,300 C920,236 1010,226 1080,280 C1130,320 1156,380 1160,440 C1130,370 1080,314 1016,292 C960,276 910,284 870,300 Z"/>
+  <path fill="#2b1f2a" d="M846,300 C872,380 868,470 836,566 C850,470 850,390 830,312 Z"/>
+  <path fill="none" stroke="#2b1f2a" stroke-width="5" stroke-linecap="round" d="M884,318 C934,276 1010,276 1064,322"/>
+
+  <!-- The sound, drawn four times on its way in -->
+  <g data-layer="wave1">
+    <path fill="none" stroke="#c9b8f2" stroke-width="7" stroke-linecap="round" d="M1642,572 A690,690 0 0 1 772,1115 M638,1061 A690,690 0 0 1 397,56 M518,-77 A690,690 0 0 1 1637,309"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="9" stroke-linecap="round" d="M1154,978 A560,560 0 0 1 419,587 M402,472 A560,560 0 0 1 1011,-106 M1154,-74 A560,560 0 0 1 1337,868"/>
+  </g>
+  <g data-layer="wave2">
+    <path fill="none" stroke="#c9b8f2" stroke-width="6" stroke-linecap="round" d="M1482,752 A600,600 0 0 1 609,937 M516,853 A600,600 0 0 1 618,-39 M757,-112 A600,600 0 0 1 1556,536"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="8" stroke-linecap="round" d="M1003,920 A470,470 0 0 1 492,444 M504,346 A470,470 0 0 1 1123,10 M1232,67 A470,470 0 0 1 1175,871"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="10" stroke-linecap="round" d="M657,628 A352,352 0 0 1 819,130 M889,108 A352,352 0 0 1 1313,421 M1309,513 A352,352 0 0 1 745,729"/>
+  </g>
+  <g data-layer="wave3">
+    <path fill="none" stroke="#c9b8f2" stroke-width="5" stroke-linecap="round" d="M1271,820 A480,480 0 0 1 564,720 M517,632 A480,480 0 0 1 838,-12 M962,-28 A480,480 0 0 1 1386,677"/>
+    <path fill="none" stroke="#c9b8f2" stroke-width="7" stroke-linecap="round" d="M840,787 A356,356 0 0 1 642,296 M681,233 A356,356 0 0 1 1214,200 M1270,274 A356,356 0 0 1 974,808"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="10" stroke-linecap="round" d="M714,496 A252,252 0 0 1 944,201 M997,202 A252,252 0 0 1 1205,517 M1180,578 A252,252 0 0 1 748,586"/>
+  </g>
+  <g data-layer="wave4">
+    <path fill="none" stroke="#c9b8f2" stroke-width="5" stroke-linecap="round" d="M1111,771 A352,352 0 0 1 629,567 M613,495 A352,352 0 0 1 962,100 M1053,112 A352,352 0 0 1 1219,692"/>
+    <path fill="none" stroke="#c9b8f2" stroke-width="7" stroke-linecap="round" d="M804,640 A246,246 0 0 1 791,275 M832,243 A246,246 0 0 1 1185,348 M1204,409 A246,246 0 0 1 886,686"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="11" stroke-linecap="round" d="M808,425 A156,156 0 0 1 1005,302 M1035,314 A156,156 0 0 1 1090,541 M1062,572 A156,156 0 0 1 809,484"/>
+  </g>
+</svg>

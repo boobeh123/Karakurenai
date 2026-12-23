@@ -6,6 +6,8 @@ const CARD_FONT_FAMILY = '"Yuji Syuku", "Yu Mincho", serif';
 const CARD_BORDER_COLOR = '#3f7a4c';
 const CARD_PAPER_COLOR = '#f8f2e2';
 const CARD_INK_COLOR = '#1c1410';
+// A stalled font download never settles, so the scene stops waiting for it after this long
+const FONT_WAIT_MS = 6000;
 // Combining voiced and semi-voiced marks, split off by NFD normalization
 const DAKUTEN_MARKS = ['゙', '゚'];
 
@@ -13,22 +15,30 @@ const TATAMI_BASE_COLOR = '#d5d29a';
 const TATAMI_HERI_COLOR = '#353a33';
 
 let toonGradient = null;
+// Card faces already painted, so the same card in two matches shares one texture
+const cardFaces = new Map();
 
 /**************************************************************
 Helpers
 ***************************************************************/
-function createCanvas(width, height) {
+export function createCanvas(width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   return canvas;
 }
 
-function createCanvasTexture(canvas, maxAnisotropy) {
+export function createCanvasTexture(canvas, maxAnisotropy = 1) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = maxAnisotropy;
   return texture;
+}
+
+function wait(milliseconds) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, milliseconds);
+  });
 }
 
 // Splits card text into vertical columns, giving extra characters to the first
@@ -86,10 +96,15 @@ export function getTorifudaText(lowerVerse) {
     .normalize('NFC');
 }
 
+// Must finish before any card is painted: canvas text can't update once its font arrives
 export async function loadCardFont(sampleText) {
+  const font = `64px ${CARD_FONT_FAMILY}`;
   try {
     // Passing the text makes the browser fetch the unicode-range subsets those kana need
-    await document.fonts.load(`64px ${CARD_FONT_FAMILY}`, sampleText);
+    await Promise.race([document.fonts.load(font, sampleText), wait(FONT_WAIT_MS)]);
+    if (!document.fonts.check(font, sampleText)) {
+      console.warn('Card font is slow to load; cards will use a fallback serif.');
+    }
   } catch (error) {
     console.warn('Card font failed to load; cards will use a fallback serif.', error);
   }
@@ -131,6 +146,14 @@ function paintColumns(context, columns, { width, top, fontSize }) {
 }
 
 export function createCardFaceTexture({ lowerVerse, width, maxAnisotropy }) {
+  const key = `${lowerVerse} ${width}`;
+  if (!cardFaces.has(key)) {
+    cardFaces.set(key, paintCardFace({ lowerVerse, width, maxAnisotropy }));
+  }
+  return cardFaces.get(key);
+}
+
+function paintCardFace({ lowerVerse, width, maxAnisotropy }) {
   const height = Math.round(width * CARD_ASPECT);
   const canvas = createCanvas(width, height);
   const context = canvas.getContext('2d');
@@ -146,9 +169,8 @@ export function createCardFaceTexture({ lowerVerse, width, maxAnisotropy }) {
 }
 
 // The reader's card (yomifuda) carries the whole poem in kanji and kana. Only its opening
-// lines are painted; the insert shows the card up close.
-export async function createReadingCardTexture({ lines, width, height, maxAnisotropy }) {
-  await loadCardFont(lines.join(''));
+// lines are painted: the upper verse, the half that is read aloud first.
+export function createReadingCardTexture({ lines, width, height, maxAnisotropy }) {
   const canvas = createCanvas(width, height);
   const context = canvas.getContext('2d');
   const border = paintBlankCard(context, width, height);

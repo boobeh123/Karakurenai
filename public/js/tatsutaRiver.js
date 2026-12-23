@@ -57,7 +57,7 @@ function pickFrom(items, random) {
 
 // A Japanese maple leaf: seven pointed lobes with deep cuts between them, and a short stem.
 // One unit is the length of the top lobe.
-function createLeafShape() {
+export function createLeafShape() {
   const lobes = [
     { angle: -25, length: 0.45 },
     { angle: 12, length: 0.72 },
