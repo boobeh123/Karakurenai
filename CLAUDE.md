@@ -13,6 +13,8 @@ The plan is one new poem for each new model. An earlier model's sequence stays a
 
 It is deployed on Netlify (https://karakurenai.netlify.app/) from the GitHub repo boobeh123/Karakurenai, so a push to `main` is a production deploy.
 
+Netlify's free plan adds a "Powered by Netlify" badge to the bottom right corner of the live site. It sits on top of everything, it can't be hidden, and it never appears locally. Keep that corner empty: the badge covers the last 190 × 60 px, and `.siteFooter` stops short of it.
+
 Vite builds the site. three.js comes from npm and is pinned to an exact version in `package.json`, because three makes breaking changes between 0.x releases. Google Fonts and normalize.css still load from CDNs. Netlify runs `npm run build` and publishes `dist/`, as configured in `netlify.toml`. There is no linter or test suite.
 
 ## Commands
@@ -166,6 +168,7 @@ Point checks at `npm run dev` or `npm run preview`.
 
 - **Screenshots:** headless Edge (`msedge --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --screenshot=...`) renders the scene. On a Raspberry Pi, use `chromium` with `--use-angle=gles` to draw on its real GPU. For an exact moment, screenshot the dev server with `?t=<seconds>`; the page opens paused there, so the capture can't drift. The minimum window width crops narrow `--window-size` captures.
 - **Motion, audio, and phone layouts:** drive the browser over the DevTools protocol instead. Launch it with `--remote-debugging-port`, then use `Emulation.setDeviceMetricsOverride` with `mobile: true`, and `Runtime.evaluate` with `userGesture: true` for clicks.
+- **After a deploy:** click the poem buttons on the live site with real mouse events (`Input.dispatchMouseEvent`). `element.click()` works even when something covers the element, so it misses anything hidden under Netlify's badge.
 - **An earlier poem must not change:** capture the same `?t=` moments before and after, and compare the pixels. Replace `Math.random` with a seeded version first (`Page.addScriptToEvaluateOnNewDocument`), because the card paper's fibres and the camera shake use it.
 - **Resizing:** change the window size during an insert shot too, then check that the next 3D shot still has its ink lines and the console has no WebGL errors.
 - **Timing under software rendering:** SwiftShader renders slower than 60 fps, and the 0.1 s frame cap then makes the scene clock run slower than wall time. Real-time probes therefore show cues later than their scene times. Check order and counts there, not absolute times.

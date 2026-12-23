@@ -30,6 +30,9 @@ Base
   --radiusCard: 0.75rem;
   --radiusKaruta: 0.2rem;
 
+  /* How far Netlify's badge reaches in from the right edge. It is sized in pixels. */
+  --netlifyBadgeReach: 190px;
+
   /* A cream ring inside a crimson one: one of the two stands out against any scene */
   --focusOutline: 3px solid var(--colorCrimson);
   --focusRing: 0 0 0 3px var(--colorCream);
@@ -330,17 +333,16 @@ Overlays
 /**************************************************************
 Footer
 ***************************************************************/
-/* The credit at the bottom left and the poems at the bottom right; the scene controls sit at
-   the top right */
+/* The poems and the credit at the bottom left; the scene controls sit at the top right. On the
+   live site, Netlify's free plan puts its own badge in the bottom right corner, on top of
+   everything, so the footer stops short of it. */
 .siteFooter {
   position: fixed;
-  right: var(--spaceMd);
+  right: calc(var(--netlifyBadgeReach) + var(--spaceMd));
   bottom: var(--spaceMd);
   left: var(--spaceMd);
   display: flex;
-  flex-direction: row-reverse;
   align-items: flex-end;
-  justify-content: space-between;
   gap: var(--spaceMd);
 }
 
@@ -366,15 +368,13 @@ Footer
 /**************************************************************
 Media queries
 ***************************************************************/
-/* The credit wraps onto two lines here, so it gets card corners instead of a pill */
-@media (max-width: 56em) {
+/* Tablets: the credit wraps, so it gets card corners instead of a pill. The caption is narrower,
+   so the panel stops short of the cards beside it. */
+@media (max-width: 64em) {
   .siteCredit {
     border-radius: var(--radiusCard);
   }
-}
 
-/* Tablets: a narrower caption, so the panel stops short of the cards beside it */
-@media (max-width: 64em) {
   .poemCaption {
     max-width: 13rem;
   }
@@ -395,10 +395,18 @@ Media queries
 }
 
 /* Short screens (phones on their side, zoomed-in pages): the panel is centred in the space above
-   the credit */
+   the footer, and the poem buttons lie flat to leave it more room */
 @media (max-height: 30em) {
   .poemCard {
-    top: calc(50% - 2rem);
+    top: calc(50% - 2.5rem);
+  }
+
+  .poemButton {
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--spaceXs);
+    height: 2.75rem;
+    padding: 0;
   }
 }
 
@@ -411,19 +419,23 @@ Media queries
   }
 }
 
-/* Narrow screens: the panel has to fit inside the side margins */
+/* Narrow screens: the panel has to fit inside the side margins, and clear of the scene controls */
 @media (max-width: 40em) {
+  .controlButton {
+    padding: var(--spaceSm) var(--spaceMd);
+  }
+
   .poemCaption {
     max-width: 10rem;
   }
 }
 
-/* Phones held upright: the poem buttons stack above the credit */
-@media (max-width: 40em) and (max-aspect-ratio: 1/1) {
+/* Phones held upright: the credit moves above the poem buttons, which fit beside the badge */
+@media (max-width: 35em) {
   .siteFooter {
-    flex-direction: column;
+    right: var(--spaceMd);
+    flex-direction: column-reverse;
     align-items: flex-start;
-    gap: var(--spaceSm);
   }
 }
 
