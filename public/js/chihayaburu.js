@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import playerHandSvg from '../art/playerHand.svg?raw';
+import readerSvg from '../art/reader.svg?raw';
 import {
   createSequence,
   easeOutCubic,
@@ -68,8 +70,13 @@ const MATCH = {
   // The path of the sweep across the player's cards, from the player's right to left. It starts
   // inside the sweep shot's frame, so the hand is seen at the ready.
   sweepPath: [new THREE.Vector3(1, 2.5, 20), new THREE.Vector3(-8, 4, 16), new THREE.Vector3(-26, 3, 8)],
-  // Mirrored so the fingers lead the sweep toward the player's left
-  mirrorHand: true,
+  // Character cutouts, in SVG units: the point of the drawing that lands on the cutout's
+  // origin, and centimetres per SVG unit. The reader kneels about 90 cm tall. The hand is
+  // drawn smaller than life (about 10 cm): the sweep shot's lens is only a hand's length from
+  // the cards, where a true-size hand would fill the screen. It is mirrored so the fingers lead
+  // the sweep toward the player's left.
+  reader: { svg: readerSvg, anchor: [255, 660], scale: 0.169 },
+  hand: { svg: playerHandSvg, anchor: [200, 140], scale: 0.07, lift: 2.5, mirror: true },
   // The swept card arcs up toward the camera and tumbles end over end. The path is relative to
   // the card; turn is how far it rotates about each axis along the way, in radians.
   flight: {

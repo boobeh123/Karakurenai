@@ -64,22 +64,22 @@
 
   <!-- The sound, drawn four times on its way in -->
   <g data-layer="wave1">
-    <path fill="none" stroke="#c9b8f2" stroke-width="7" stroke-linecap="round" d="M1642,572 A690,690 0 0 1 772,1115 M638,1061 A690,690 0 0 1 397,56 M518,-77 A690,690 0 0 1 1637,309"/>
-    <path fill="none" stroke="#fffaf0" stroke-width="9" stroke-linecap="round" d="M1154,978 A560,560 0 0 1 419,587 M402,472 A560,560 0 0 1 1011,-106 M1154,-74 A560,560 0 0 1 1337,868"/>
+    <path fill="none" stroke="#c9b8f2" stroke-width="6" stroke-linecap="round" d="M1651,574 A700,700 0 0 1 769,1125 M633,1070 A700,700 0 0 1 389,50 M512,-84 A700,700 0 0 1 1647,306"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="8" stroke-linecap="round" d="M1164,1006 A590,590 0 0 1 390,595 M372,473 A590,590 0 0 1 1013,-136 M1164,-102 A590,590 0 0 1 1357,890"/>
   </g>
   <g data-layer="wave2">
-    <path fill="none" stroke="#c9b8f2" stroke-width="6" stroke-linecap="round" d="M1482,752 A600,600 0 0 1 609,937 M516,853 A600,600 0 0 1 618,-39 M757,-112 A600,600 0 0 1 1556,536"/>
-    <path fill="none" stroke="#fffaf0" stroke-width="8" stroke-linecap="round" d="M1003,920 A470,470 0 0 1 492,444 M504,346 A470,470 0 0 1 1123,10 M1232,67 A470,470 0 0 1 1175,871"/>
-    <path fill="none" stroke="#fffaf0" stroke-width="10" stroke-linecap="round" d="M657,628 A352,352 0 0 1 819,130 M889,108 A352,352 0 0 1 1313,421 M1309,513 A352,352 0 0 1 745,729"/>
+    <path fill="none" stroke="#c9b8f2" stroke-width="6" stroke-linecap="round" d="M1516,772 A640,640 0 0 1 586,970 M486,880 A640,640 0 0 1 595,-72 M743,-149 A640,640 0 0 1 1596,541"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="8" stroke-linecap="round" d="M1007,970 A520,520 0 0 1 442,443 M455,335 A520,520 0 0 1 1140,-37 M1260,26 A520,520 0 0 1 1198,915"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="10" stroke-linecap="round" d="M595,664 A424,424 0 0 1 790,65 M874,37 A424,424 0 0 1 1384,415 M1380,526 A424,424 0 0 1 701,786"/>
   </g>
   <g data-layer="wave3">
-    <path fill="none" stroke="#c9b8f2" stroke-width="5" stroke-linecap="round" d="M1271,820 A480,480 0 0 1 564,720 M517,632 A480,480 0 0 1 838,-12 M962,-28 A480,480 0 0 1 1386,677"/>
-    <path fill="none" stroke="#c9b8f2" stroke-width="7" stroke-linecap="round" d="M840,787 A356,356 0 0 1 642,296 M681,233 A356,356 0 0 1 1214,200 M1270,274 A356,356 0 0 1 974,808"/>
-    <path fill="none" stroke="#fffaf0" stroke-width="10" stroke-linecap="round" d="M714,496 A252,252 0 0 1 944,201 M997,202 A252,252 0 0 1 1205,517 M1180,578 A252,252 0 0 1 748,586"/>
+    <path fill="none" stroke="#c9b8f2" stroke-width="5" stroke-linecap="round" d="M1309,866 A540,540 0 0 1 514,754 M461,654 A540,540 0 0 1 822,-70 M962,-88 A540,540 0 0 1 1439,706"/>
+    <path fill="none" stroke="#c9b8f2" stroke-width="7" stroke-linecap="round" d="M815,856 A430,430 0 0 1 576,264 M623,187 A430,430 0 0 1 1266,148 M1334,237 A430,430 0 0 1 977,882"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="10" stroke-linecap="round" d="M629,511 A338,338 0 0 1 938,115 M1009,117 A338,338 0 0 1 1288,539 M1255,621 A338,338 0 0 1 675,631"/>
   </g>
   <g data-layer="wave4">
-    <path fill="none" stroke="#c9b8f2" stroke-width="5" stroke-linecap="round" d="M1111,771 A352,352 0 0 1 629,567 M613,495 A352,352 0 0 1 962,100 M1053,112 A352,352 0 0 1 1219,692"/>
-    <path fill="none" stroke="#c9b8f2" stroke-width="7" stroke-linecap="round" d="M804,640 A246,246 0 0 1 791,275 M832,243 A246,246 0 0 1 1185,348 M1204,409 A246,246 0 0 1 886,686"/>
-    <path fill="none" stroke="#fffaf0" stroke-width="11" stroke-linecap="round" d="M808,425 A156,156 0 0 1 1005,302 M1035,314 A156,156 0 0 1 1090,541 M1062,572 A156,156 0 0 1 809,484"/>
+    <path fill="none" stroke="#c9b8f2" stroke-width="5" stroke-linecap="round" d="M1144,842 A430,430 0 0 1 555,592 M535,504 A430,430 0 0 1 962,22 M1073,37 A430,430 0 0 1 1276,745"/>
+    <path fill="none" stroke="#c9b8f2" stroke-width="7" stroke-linecap="round" d="M742,714 A342,342 0 0 1 724,206 M781,162 A342,342 0 0 1 1272,307 M1299,393 A342,342 0 0 1 856,777"/>
+    <path fill="none" stroke="#fffaf0" stroke-width="11" stroke-linecap="round" d="M698,405 A268,268 0 0 1 1036,194 M1088,215 A268,268 0 0 1 1182,606 M1134,657 A268,268 0 0 1 700,508"/>
   </g>
 </svg>

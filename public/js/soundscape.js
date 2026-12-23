@@ -21,7 +21,9 @@ const PLUCK_RING_SECONDS = 2.4; // time for a pluck to fall by 60 dB
 const REVERB_SECONDS = 2.8;
 
 const LEVELS = { master: 1, reverb: 0.35, drone: 0.045, air: 0.02, cicada: 0.014 };
-const CUE_LEVELS = { breath: 0.05, bell: 0.08, slap: 0.5, whoosh: 0.12, splash: 0.14, crash: 0.34, voice: 0.3 };
+const CUE_LEVELS = { breath: 0.05, consonant: 0.03, bell: 0.08, slap: 0.5, whoosh: 0.12, splash: 0.14, crash: 0.34, voice: 0.3 };
+// The reader kneels to the left of the board
+const READER_PAN = -0.3;
 // Running water under the water shots. The river swells in slowly; the rapids arrive at once with
 // the cut to the waterfall, then give way slowly to the pool.
 const WATER_BEDS = {
@@ -416,9 +418,23 @@ export function createSoundscape() {
     filter.frequency.linearRampToValueAtTime(1500, time + duration);
     envelope.gain.linearRampToValueAtTime(CUE_LEVELS.breath, time + 0.6);
     envelope.gain.linearRampToValueAtTime(0, time + duration);
-    // The reader kneels to the left of the board
     const panner = context.createStereoPanner();
-    panner.pan.value = -0.3;
+    panner.pan.value = READER_PAN;
+    envelope.connect(panner);
+    connectToMix(panner, 0.5);
+  }
+
+  // The "s" of "se", held before its vowel: a hiss that swells and is cut short by the bell. Strong
+  // players already move on this.
+  function playConsonant(time) {
+    const duration = 1.3;
+    const { filter, envelope } = createNoiseVoice(time, duration);
+    filter.type = 'highpass';
+    filter.frequency.value = 5200;
+    envelope.gain.linearRampToValueAtTime(CUE_LEVELS.consonant, time + duration - 0.05);
+    envelope.gain.linearRampToValueAtTime(0, time + duration);
+    const panner = context.createStereoPanner();
+    panner.pan.value = READER_PAN;
     envelope.connect(panner);
     connectToMix(panner, 0.5);
   }
@@ -534,6 +550,7 @@ export function createSoundscape() {
 
   const cuePlayers = {
     breath: playBreath,
+    consonant: playConsonant,
     bell: (time) => playBell(time),
     slap: playSlap,
     whoosh: playWhoosh,

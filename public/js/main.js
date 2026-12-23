@@ -115,6 +115,9 @@ function updateCamera({ camera: shot, fx }) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
+  // three.js would only do this when it draws, too late for the speed lines, whose centre is
+  // projected through the camera first
+  camera.updateMatrixWorld();
 }
 
 // Converts a size in centimetres to pixels at 1 cm from the camera, for point sprites

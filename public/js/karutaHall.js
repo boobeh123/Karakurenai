@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-import playerHandSvg from '../art/playerHand.svg?raw';
-import readerSvg from '../art/reader.svg?raw';
 import { createCutout } from './celArt.js';
 import {
   createCardFaceTexture,
@@ -12,7 +10,8 @@ import { POEMS } from './poems.js';
 import { FX_LAYER } from './postPass.js';
 
 // The match. Every poem's sequence starts in this hall, and its module passes in a match
-// object: which card is taken and how, which cards are already gone, and the light.
+// object: which card is taken and how, which cards are already gone, the light, and the drawings
+// of the reader and the player's hand.
 
 // World units are centimetres
 const CARD_WIDTH = 5.2;
@@ -67,18 +66,11 @@ const RESERVED_SLOTS = {
 // The reader kneels beside the board on the centre line, facing it
 const READER_POSITION = new THREE.Vector3(-80, 0, 0);
 
-// Character cutouts, in SVG units: the point of the drawing that lands on the cutout's
-// origin, and centimetres per SVG unit. The reader kneels about 90 cm tall. The hand is
-// drawn smaller than life (about 10 cm): the sweep shot's lens is only a hand's length from
-// the cards, where a true-size hand would fill the screen.
-const READER_ART = { anchor: [255, 660], scale: 0.169 };
-const HAND_ART = { anchor: [200, 140], scale: 0.07, lift: 2.5 };
-
 // Cards this close to the hero card skid when it is swept away
 const SKID_RADIUS = 14;
-// The reader turns to face the camera. Turning by less than this (a quarter of a degree) leaves
-// their shadow as it is, because redrawing the shadows every frame is slow on weak GPUs.
-const READER_SHADOW_STEP = THREE.MathUtils.degToRad(0.25);
+// The characters turn to face the camera. Turning by less than this (a quarter of a degree) leaves
+// their shadows as they are, because redrawing the shadows every frame is slow on weak GPUs.
+const SHADOW_TURN_STEP = THREE.MathUtils.degToRad(0.25);
 
 const DUST_COUNT = 220;
 const SPARKLE_COUNT = 6;
@@ -673,9 +665,9 @@ export function createKarutaHall({ maxAnisotropy, match }) {
   const { sparkles, offsets: sparkleOffsets } = createSparkles(random);
 
   // Characters are flat cels standing in the room; the reader casts a shadow on the tatami
-  const reader = createCutout(readerSvg, { ...READER_ART, castShadow: true });
+  const reader = createCutout({ ...match.reader, castShadow: true });
   reader.position.copy(READER_POSITION);
-  const hand = createCutout(playerHandSvg, { ...HAND_ART, mirror: match.mirrorHand });
+  const hand = createCutout(match.hand);
   hand.visible = false;
 
   scene.add(
@@ -782,15 +774,19 @@ export function createKarutaHall({ maxAnisotropy, match }) {
     hand.visible = fx.handVisible;
     if (fx.handVisible) {
       hand.position.copy(sweepCurve.getPoint(fx.handAlong));
-      hand.position.y += HAND_ART.lift;
+      hand.position.y += match.hand.lift;
       faceCamera(hand, cameraPosition);
+      hand.rotation.z = fx.handTilt ?? 0;
+      hand.scale.x = fx.handStretch ?? 1;
     }
   }
 
   // Where everything that casts a shadow is, as one value. The post pass redraws the shadows
   // only when it changes.
   function getShadowState(fx) {
-    return [fx.flight, fx.skid, reader.visible, Math.round(reader.rotation.y / READER_SHADOW_STEP)].join();
+    const getTurn = (cutout) => Math.round(cutout.rotation.y / SHADOW_TURN_STEP);
+    const handState = match.hand.castShadow && hand.visible ? [fx.handAlong, fx.handTilt, getTurn(hand)] : [];
+    return [fx.flight, fx.skid, reader.visible, getTurn(reader), ...handState].join();
   }
 
   // time drives smooth light changes; drawnTime (stepped on twos) drives drawn motion.

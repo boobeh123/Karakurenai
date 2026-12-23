@@ -49,7 +49,7 @@ Vite warns that the bundle is over 500 kB. That's expected, because three.js mak
 To add a poem:
 1. Add its lower verse to `poems.js`, and its upper verse to `READING_LINES` if a reading card shows it. Verify both against a published text first.
 2. Give its card a fixed place in `RESERVED_SLOTS` in `karutaHall.js`, so it waits on the board during the other matches.
-3. Write its module and list it in `poemList.js`.
+3. Write its module and list it in `poemList.js`. Its `MATCH` says which drawings of the reader and the hand to use, and its insert drawings go in the `INSERTS` table in `celArt.js`.
 4. In `index.html`, add a `poemCard`, a `poemButton` and a `creditPoem`, each with its `data-poem` number.
 
 **Frame loop (`main.js`).**
@@ -59,7 +59,7 @@ To add a poem:
 - **Links:** `#77` in the address opens that poem. The poem buttons update it.
 - **Reduced motion:** with `prefers-reduced-motion`, the page starts paused at the poem's `stillFrameTime`, with the poem showing.
 - **Lost GPU context:** three.js rebuilds its resources, and `handleContextRestored()` redraws a paused scene, which has no next frame of its own.
-- **Dev settings:** on the dev server only, `?t=8` opens any poem paused at 8 seconds, and `?quality=2` holds one of the `QUALITY_LEVELS`. They go before the hash: `/?t=22.4#77`. Production builds strip them via `import.meta.env.DEV`.
+- **Dev settings:** on the dev server only, `?t=8` opens any poem paused at 8 seconds, and `?quality=2` holds one of the `QUALITY_LEVELS`. They go before the hash: `/?t=24.9#77`. Production builds strip them via `import.meta.env.DEV`.
 
 **Sequence tools (`director.js`).** Timing and camera helpers, plus `createSequence({ shots, cues, getFx })`.
 - **Pure function of time:** `getFrame(time, { reducedMotion, aspect })` returns the camera pose, the world's name, and a flat `fx` object.
@@ -74,9 +74,10 @@ To add a poem:
 - **River, 11 to 24 s:** landing, river, and rise. Positions follow the floating card through `river.getCardPositionAfter()`.
 - **Timing:** the `RIVER` constants set when the card falls, lands, ripples, dyes the water, and when the poem shows. `SWEEP` holds the moments of the take.
 
-**No. 77 (`seWoHayami.js`), 28 seconds.** The same match, later: No. 17's place on the board is empty.
-- **Hall, 0 to 7.9 s:** gap, listen (insert), syllable, and take. The card is 一字決まり, decided by its first syllable, so the take is faster than No. 17's.
-- **Rapids, 7.9 to 28 s:** plunge, split, apart, meet, and rise. The camera follows the point midway between the two cards, then `getGlide()` brings it to a stop. `meet` and `rise` share the pose `overTheCards`, so they join without a cut.
+**No. 77 (`seWoHayami.js`), 30.5 seconds.** The same match, later: No. 17's place on the board is empty.
+- **Hall, 0 to 10.4 s:** gap, breath (insert), listen (insert), syllable, eyes (insert), and take. The card is 一字決まり, decided by its first syllable, so everything turns on 「せ」: the ear catches its "s" first, then the board answers and the eyes lock on the card.
+- **The take:** `TAKE` holds its moments. The hand waits, lifts, strikes and follows through along `sweepPath`, and meets the card at `CONTACT_ALONG` of the way. It is drawn longer in mid-strike (`HAND_SMEAR`), which replaces No. 17's smear ribbon.
+- **Rapids, 10.4 to 30.5 s:** plunge, split, apart, meet, and rise. The camera follows the point midway between the two cards, then `getGlide()` brings it to a stop. `meet` and `rise` share the pose `overTheCards`, so they join without a cut.
 - **The two cards:** the reader's card carries the upper verse and the player's card the lower. When they touch, right to left, the poem is whole.
 - **Timing:** the `RAPIDS` constants set when the cards part, start to meet, and touch.
 
@@ -97,7 +98,7 @@ Things to know when adding to the scene:
 **Automatic quality (`frameBudget.js`).** When the median frame over about a second takes longer than 36 ms, `main.js` steps down one of the `QUALITY_LEVELS`: first antialiasing goes, then the picture is drawn smaller. It never steps back up. On a Raspberry Pi 5 at 1080p it settles at level 2. Insert drawings always keep their antialiasing.
 
 **World (`karutaHall.js`).** `createKarutaHall({ maxAnisotropy, match })` builds one hall for each poem.
-- **`match`:** the hero card, the cards already taken, the sun and light colours, the hand's `sweepPath`, and the card's `flight` (`turn` is how far it rotates about each axis along the way, in radians).
+- **`match`:** the hero card, the cards already taken, the sun and light colours, the drawings of the `reader` and the `hand` (each poem has its own), the hand's `sweepPath`, and the card's `flight` (`turn` is how far it rotates about each axis along the way, in radians).
 - **Scale:** world units are centimetres, and real card and tatami sizes are used (a card is 5.2 × 7.3).
 - **Layout:** the window and its lattice are in the back wall (−z, behind the opponent). The player's side and the usual camera position are at +z, looking into the light.
 - **Sun and beams:** `match.sunDirection` drives both the directional light and the light-beam shader. The beam shader traces each point back to the lattice plane to cut the shafts into bands, so the window, lattice, and sun must stay consistent. Dust motes are also placed along rays from the window.
@@ -121,11 +122,13 @@ Things to know when adding to the scene:
 - **No lights:** every material is unlit or its own shader, so there are no shadows to redraw.
 
 **Characters (`celArt.js`, `public/art/*.svg`).**
-- **SVG source:** the characters are SVG drawings, imported as strings with Vite's `?raw` suffix and turned into flat, unlit meshes by three's `SVGLoader`, one mesh per fill and per stroke. SVGLoader handles only fills, strokes, transforms and opacity. Draw without gradients, clip paths, `<use>`, or `<text>`: the iris uses flat cel bands, and the eye lids simply cover what shouldn't show.
-- **Layering:** each shape sits `Z_STEP` in front of the one before, and meshes write depth. So a drawing layers in document order, and a cutout hides what's behind it like a solid object. `<g data-layer="front">` jumps forward by `FRONT_Z`, which lets the reading card's textured plane sit between the art's back and front.
-- **Swappable drawings:** `<g data-layer="name">` groups can be toggled with `setLayerVisible()`. The eyes use `closed`, `half`, and `open`, the three drawings of the blink, plus `glint`. The breath insert uses `breath`, and the ear uses `wave1` to `wave4`.
-- **In the hall:** `createCutout()` places a drawing in the room. SVG y runs down, so the art is flipped, and an anchor point in SVG units lands on the cutout's origin. `karutaHall.js` turns each cutout around the vertical axis every frame to face the camera. The reader is life-size, about 90 cm kneeling, and casts a shadow. The hand is drawn at about 10 cm instead of life size, because the sweep camera sits a hand's length from the cards.
-- **Inserts:** `createInsertShots()` builds the full-screen 2D cuts (`readerBreath`, `playerEyes`, `playerEar`), each with its own scene and orthographic camera. Each is drawn on a 1600 × 900 sheet with a `FOCUS` band. Wider screens crop the sheet's top and bottom. Narrow screens crop the sides down to the focus band, then show space above and below, so insert art must bleed past the sheet's top and bottom (the breath art bleeds about 500 units) or end on the scene background colour.
+- **Whose drawing:** names ending in `77` are No. 77's, and so is `playerEar.svg`. The others are No. 17's.
+- **SVG source:** the characters are SVG drawings, imported as strings with Vite's `?raw` suffix and turned into flat, unlit shapes by three's `SVGLoader`, one per fill and per stroke. The opaque shapes of a layer are then merged into one mesh with the colours in its vertices, so a detailed drawing costs no more to draw than a simple one. SVGLoader handles only fills, strokes, transforms and opacity. Draw without gradients, clip paths, `<use>`, or `<text>`: the iris uses flat cel bands, and the eye lids simply cover what shouldn't show.
+- **Layering:** each shape sits `Z_STEP` in front of the one before, and opaque shapes write depth. So a drawing layers in document order, and a cutout hides what's behind it like a solid object. `<g data-layer="front">` jumps forward by `FRONT_Z`, which lets the reading card's textured plane sit between the art's back and front.
+- **Swappable drawings:** `<g data-layer="name">` groups are drawings that take turns. `showLayers()` shows the ones it is given and hides the rest, and each insert's `getLayers` picks them from the frame's `fx`. No. 77's eyes combine a set of lids, a gaze and a set of brows for each drawing (`EYES_77`).
+- **In the hall:** `createCutout()` places a drawing in the room. SVG y runs down, so the art is flipped, and an anchor point in SVG units lands on the cutout's origin. `karutaHall.js` turns each cutout around the vertical axis every frame to face the camera. The reader is life-size, about 90 cm kneeling, and casts a shadow. No. 17's hand is drawn at about 10 cm instead of life size, because the sweep camera sits a hand's length from the cards. No. 77's is close to life size, casts a shadow, and has a sleeve long enough to run out of the frame on any screen.
+- **`layerGap`:** how far apart a cutout's shapes sit, in centimetres. Too small, and the depth buffer can't tell them apart from across the room. Too large, and the edge detector inks the gaps when the camera is close.
+- **Inserts:** the `INSERTS` table lists the full-screen 2D cuts, and `createInsertShots()` gives each its own scene and orthographic camera. Each is drawn on a 1600 × 900 sheet with a `focus` band, and may hold a reading card. Wider screens crop the sheet's top and bottom. Narrow screens crop the sides down to the focus band, then show space above and below, so insert art must bleed past the sheet's top and bottom (both breath drawings bleed about 500 units) or end on the scene background colour.
 
 **Materials and text (`materials.js`, `poems.js`).**
 - **Materials:** the hall's and the river's materials go through `createToonMaterial`, which shares one 3-step gradient map. The lavender hemisphere light provides the tinted shadows.
@@ -140,10 +143,10 @@ Things to know when adding to the scene:
 - **Melody:** a lookahead scheduler composes phrases in the miyako-bushi scale on D, ending on D or A, with rests between phrases.
 - **Music bus:** music (plucks and drone) runs through its own dry and reverb buses, so `setMusicDucked()` can fade it out before the first syllable while the room air and higurashi cicadas continue. It is safe to call every frame; only a change starts a fade.
 - **Rest and re-entry:** the koto composes no new phrases while ducked. When the music returns, a phrase starts about 0.3 s later with a sararin sweep into D5. Without this, the short unducked window at the start of each loop often held no audible notes; one measured loop had none.
-- **Cues:** `playCue(name)` plays the one-shot effects: `breath`, `bell` (a rin with inharmonic partials), `slap`, `whoosh`, `splash`, `crash` (the current on the boulder), `part` and `approach` (the two koto lines), and `chime`. It is ignored unless sound is on and running.
+- **Cues:** `playCue(name)` plays the one-shot effects: `breath`, `consonant` (the "s" of 「せ」, before its vowel), `bell` (a rin with inharmonic partials), `slap`, `whoosh`, `splash`, `crash` (the current on the boulder), `part` and `approach` (the two koto lines), and `chime`. It is ignored unless sound is on and running.
 - **Two voices:** in No. 77, two koto lines leave one note as the stream divides, and find it again (D5) as the cards touch. They pan apart with the interval between them. `APPROACH_SECONDS` in `seWoHayami.js` must match the length of `TWO_VOICES.approach`.
 - **Water:** `setWater(name)` fades between the `WATER_BEDS`, `river` and `rapids`, or to silence with `null`. `setWaterSpread()` moves the rapids' two voices apart, left and right, while the stream is divided. Both are safe to call every frame.
-- **Silences:** the music is ducked from the breath to the cut to the river in No. 17 (4.4–11 s), and from the listening until the cards have touched in No. 77 (3.5–20.5 s).
+- **Silences:** the music is ducked from the breath to the cut to the river in No. 17 (4.4–11 s), and from the breath until the cards have touched in No. 77 (3.5–23 s).
 
 ## Accessibility constraints
 
@@ -158,7 +161,7 @@ Things to know when adding to the scene:
 
 Built:
 - **Version 1, No. 17 (Opus 5.5):** the karuta hall and soundscape, the match with its characters, and the Tatsuta River.
-- **Version 2, No. 77 (Opus 5.6):** the match at dusk, the ear insert, and the divided rapids. Poems now have one module each, with buttons and links to pick one. The renderer gained a glow, automatic quality, and shadows that redraw only when needed.
+- **Version 2, No. 77 (Opus 5.6):** the match at dusk, with its own drawings of the reader and the player, and the divided rapids. Poems now have one module each, with buttons and links to pick one. The renderer gained a glow, automatic quality, and shadows that redraw only when needed.
 
 Next: a poem by the next model.
 
